@@ -3,6 +3,7 @@ import { PASSWORD_MIN_LENGTH } from "./constants";
 
 const PHONE_CHARS = /^\+?[\d\s().-]+$/;
 
+/** Email is read-only: the API has no endpoint to change it. */
 export const personalInfoSchema = z.object({
   firstName: z
     .string()
@@ -14,20 +15,14 @@ export const personalInfoSchema = z.object({
     .trim()
     .min(1, "Enter your last name.")
     .max(60, "Last name must be 60 characters or fewer."),
-  email: z
+  phoneNumber: z
     .string()
     .trim()
-    .min(1, "Enter your email address.")
-    .max(254, "Email must be 254 characters or fewer.")
-    .pipe(z.email("Enter a valid email address.")),
-  phone: z
-    .string()
-    .trim()
-    .min(1, "Enter your phone number.")
     .max(25, "Phone number must be 25 characters or fewer.")
     .refine(
       (value) =>
-        PHONE_CHARS.test(value) && value.replace(/\D/g, "").length >= 7,
+        value === "" ||
+        (PHONE_CHARS.test(value) && value.replace(/\D/g, "").length >= 7),
       "Enter a valid phone number.",
     ),
 });

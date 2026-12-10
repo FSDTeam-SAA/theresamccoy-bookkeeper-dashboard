@@ -3,6 +3,7 @@ import type { ListParams } from "@/lib/http";
 /** One place for TanStack Query keys so mutations can invalidate precisely. */
 export const queryKeys = {
   currentUser: ["user", "profile"] as const,
+  bookkeeperProfile: ["bookkeeper", "profile"] as const,
   notificationsAll: ["notifications"] as const,
   notifications: ["notifications", "list"] as const,
   notificationsUnread: ["notifications", "unread"] as const,

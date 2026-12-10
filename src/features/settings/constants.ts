@@ -1,9 +1,8 @@
-import type { PersonalInfo, SettingsTab } from "./types";
+import type { SettingsTab } from "./types";
 
 /**
  * Copy transcribed from Figma (file YcS6lbNoziPOaqZ1QPNCSk):
  * profile tab = node 11380:12092, password tab = node 11380:12024.
- * Static until the account settings endpoints exist.
  */
 
 export const SETTINGS_HREF = "/dashboard/settings";
@@ -27,22 +26,4 @@ export const ICONS = {
   avatar: "/images/settings/profile-avatar.jpg",
 } as const;
 
-export const profileSummary = {
-  handle: "@sia.product",
-  name: "Sia Marium",
-  headline: "Product Designer, 4+ Years of experience",
-  location: "New York, USA",
-  joined: "Joined December 2025",
-};
-
-export const DEFAULT_PERSONAL_INFO: PersonalInfo = {
-  firstName: "Mandy",
-  lastName: "Chen",
-  email: "mandychen@gmail.com",
-  phone: "+1 (222) 155-0470",
-};
-
 export const PASSWORD_MIN_LENGTH = 8;
-
-export const NOT_CONNECTED =
-  "Account changes aren’t connected to the server yet.";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useForm } from "react-hook-form";
+import { signOut } from "next-auth/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,10 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { applyServerErrors, getErrorMessage, getErrorStatus } from "@/lib/http";
 import { cn } from "@/lib/utils";
-import { NOT_CONNECTED, PASSWORD_MIN_LENGTH } from "../constants";
+import { useChangePassword } from "../api";
+import { PASSWORD_MIN_LENGTH } from "../constants";
 import { passwordSchema, type PasswordValues } from "../schema";
 import { PasswordInput } from "./password-input";
 import {
@@ -33,21 +36,49 @@ const EMPTY: PasswordValues = {
 };
 
 /**
- * Password tab form (Figma 11380:12060). Validates locally; values live only
- * in form state and are cleared after submit — nothing is persisted.
+ * Password tab form (Figma 11380:12060). Values live only in form state and
+ * are cleared after submit. A successful change invalidates every session
+ * (the API bumps the token version), so the user is signed out to log in again.
  */
 export function PasswordForm() {
+  const changePassword = useChangePassword();
   const form = useForm<PasswordValues>({
     resolver: zodResolver(passwordSchema),
     defaultValues: EMPTY,
     mode: "onTouched",
   });
 
-  const onSubmit = () => {
+  const onSubmit = async (values: PasswordValues) => {
+    try {
+      await changePassword.mutateAsync({
+        oldPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      });
+    } catch (error) {
+      // The API answers a wrong current password with 400 "Invalid old password".
+      const message = getErrorMessage(error, "");
+      if (getErrorStatus(error) === 400 && /old password/i.test(message))
+        form.setError("currentPassword", {
+          type: "server",
+          message: "Your current password is incorrect.",
+        });
+      else if (
+        !applyServerErrors(
+          error,
+          (field, e) =>
+            form.setError(
+              field === "oldPassword" ? "currentPassword" : "newPassword",
+              e,
+            ),
+          ["oldPassword", "newPassword"] as const,
+        )
+      )
+        toast.error(message || "Could not change your password.");
+      return;
+    }
     form.reset(EMPTY);
-    toast.info("Password changes aren’t available yet", {
-      description: NOT_CONNECTED,
-    });
+    toast.success("Password changed. Please log in again.");
+    await signOut({ callbackUrl: "/login" });
   };
 
   const label = cn(fieldLabel, "data-[error=true]:text-alert");

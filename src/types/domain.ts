@@ -23,3 +23,78 @@ export type CurrentUser = UserRef & {
   status?: "active" | "suspended";
   createdAt?: string;
 };
+
+export type BookkeeperStatus = "pending" | "approved" | "rejected";
+
+export type Certification = {
+  title: string;
+  issuer?: string;
+  year?: number;
+  documentUrl?: string;
+};
+
+export type PortfolioItem = {
+  title: string;
+  description?: string;
+  department?: string;
+  fileUrl?: string;
+};
+
+export type WorkHistoryItem = {
+  title: string;
+  industry?: string;
+  employmentType?: string;
+  workMode?: string;
+  startYear?: number;
+  endYear?: number;
+  isCurrent?: boolean;
+  description?: string;
+};
+
+/**
+ * The signed-in bookkeeper's own profile (GET /bookkeeper/profile/me).
+ * Own-record reads include contact fields. Fields keep the API's spellings
+ * (see features/onboarding/mappers.ts for the wizard's misspelled DTO names).
+ */
+export type BookkeeperProfile = {
+  _id: Id;
+  userId: Id;
+  status: BookkeeperStatus;
+  /** `draft` until the application is submitted. */
+  applicationStatus?: "draft" | "submitted";
+  rejectionReason?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phoneNumber?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  linkedInProfile?: string;
+  profilePicture?: string;
+  professionalTitle?: string;
+  profileTagline?: string;
+  professionalBio?: string;
+  education?: string;
+  lastEducationalQualification?: string;
+  educationalQualification?: string;
+  industryExperience?: string;
+  languages?: string[];
+  skills?: string[];
+  specializations?: string[];
+  certifications?: Certification[];
+  portfolio?: PortfolioItem[];
+  workHistory?: WorkHistoryItem[];
+  assessmentHighlights?: string[];
+  ownWordsQuote?: string;
+  ownWordsContext?: string;
+  hourlyRate?: number;
+  projectsCompleted?: number;
+  yearsOfExperience?: number;
+  availability?: string;
+  uploadResume?: string;
+  uploadCoverLetter?: string;
+  generatedCv?: Record<string, unknown> | null;
+  cvGeneratedAt?: string;
+  createdAt?: string;
+};
