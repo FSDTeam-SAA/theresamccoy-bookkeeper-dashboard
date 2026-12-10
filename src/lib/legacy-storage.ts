@@ -4,7 +4,10 @@
  * stale mock data (e.g. "Mandy Chen") never resurfaces. Keys of features that
  * are still mock-backed must NOT be listed yet.
  */
-export const MIGRATED_LEGACY_KEYS = ["bookkeeper-settings"] as const;
+export const MIGRATED_LEGACY_KEYS = [
+  "bookkeeper-settings",
+  "bookkeeper-apply-draft",
+] as const;
 
 /** Removes migrated legacy keys. Safe to call repeatedly; never throws. */
 export function clearMigratedLegacyStorage(

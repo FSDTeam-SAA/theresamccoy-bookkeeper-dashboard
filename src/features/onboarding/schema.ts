@@ -32,6 +32,7 @@ export const personalSchema = z.object({
 export const experienceSchema = z.object({
   yearsExperience: optionalText(),
   credential: optionalText(),
+  education: required("Highest level of education"),
   employer: optionalText(),
   industries: z.array(z.string()).min(1, "Select at least one industry"),
   summary: optionalText(2000),
@@ -97,6 +98,7 @@ export const EMPTY_DRAFT: ApplyDraft = {
   experience: {
     yearsExperience: "",
     credential: "",
+    education: "",
     employer: "",
     industries: [],
     summary: "",
