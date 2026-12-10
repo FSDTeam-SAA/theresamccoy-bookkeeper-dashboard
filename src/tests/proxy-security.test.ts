@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import type { Role } from "@/types/next-auth";
 import { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { proxy } from "@/proxy";
@@ -9,7 +10,7 @@ const token = {
   name: "User",
   email: "user@example.com",
   image: "",
-  role: "USER",
+  role: "user" as unknown as Role,
   accessToken: "access-token",
   refreshToken: "refresh-token",
   accessTokenExpires: Date.now() + 3600000,
@@ -41,7 +42,7 @@ test("guests cannot access dashboard pages", async () => {
 test("a failed session refresh cannot authorize dashboard access", async () => {
   mockedGetToken.mockResolvedValue({
     ...token,
-    role: "ADMIN",
+    role: "admin",
     error: "RefreshAccessTokenError",
   });
   const response = await proxy(
@@ -51,7 +52,10 @@ test("a failed session refresh cannot authorize dashboard access", async () => {
 });
 
 test("regular users cannot access dashboard pages", async () => {
-  mockedGetToken.mockResolvedValue({ ...token, role: "USER" });
+  mockedGetToken.mockResolvedValue({
+    ...token,
+    role: "user" as unknown as Role,
+  });
   const response = await proxy(
     new NextRequest("https://app.example.com/dashboard/settings"),
   );
@@ -61,16 +65,18 @@ test("regular users cannot access dashboard pages", async () => {
   );
 });
 
-test("admins retain dashboard access", async () => {
-  mockedGetToken.mockResolvedValue({ ...token, role: "ADMIN" });
+test("admins are sent to login (they use the admin dashboard)", async () => {
+  mockedGetToken.mockResolvedValue({ ...token, role: "admin" });
   const response = await proxy(
     new NextRequest("https://app.example.com/dashboard/settings"),
   );
-  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.headers.get("location")).toBe(
+    "https://app.example.com/login?error=AccessDenied",
+  );
 });
 
 test("bookkeepers can access the dashboard and onboarding application", async () => {
-  mockedGetToken.mockResolvedValue({ ...token, role: "BOOKKEEPER" });
+  mockedGetToken.mockResolvedValue({ ...token, role: "bookkeeper" });
   for (const path of ["/dashboard", "/dashboard/application", "/apply"]) {
     const response = await proxy(
       new NextRequest(`https://app.example.com${path}`),

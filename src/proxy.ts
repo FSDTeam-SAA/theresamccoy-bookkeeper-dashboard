@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { SESSION_COOKIE } from "@/lib/auth-cookies";
+import { recaptchaCspSources } from "@/lib/recaptcha";
 
 // Roles allowed into the bookkeeper dashboard and onboarding application.
 // Keep in sync with the role names issued by the backend.
-const DASHBOARD_ROLES = new Set(["BOOKKEEPER", "ADMIN"]);
+// Admins use the admin dashboard (most bookkeeper endpoints reject them).
+const DASHBOARD_ROLES = new Set(["BOOKKEEPER"]);
 const PROTECTED_PREFIXES = ["/dashboard", "/apply"];
 
 function isProtectedPath(pathname: string) {
@@ -20,12 +22,15 @@ export async function proxy(request: NextRequest) {
   const apiOrigin = process.env.NEXT_PUBLIC_API_URL
     ? new URL(process.env.NEXT_PUBLIC_API_URL).origin
     : "";
+  const recaptcha = recaptchaCspSources();
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     // Radix and motion components use inline style attributes.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://img.freepik.com https://res.cloudinary.com https://api.dicebear.com",
+    `img-src 'self' data: blob: https://img.freepik.com https://res.cloudinary.com https://api.dicebear.com${recaptcha.img ? ` ${recaptcha.img}` : ""}`,
+    // reCAPTCHA v3 renders in an iframe; only allowed when a site key is configured.
+    ...(recaptcha.frame ? [`frame-src ${recaptcha.frame}`] : []),
     "font-src 'self'",
     `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`,
     "object-src 'none'",

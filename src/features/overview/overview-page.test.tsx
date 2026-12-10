@@ -5,6 +5,10 @@ import { useApplicationsStore } from "@/store/applications.store";
 jest.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { name: "Sarah Chen" } } }),
 }));
+// The header's notification bell has its own tests; it needs a router and API.
+jest.mock("@/features/notifications/components/notification-bell", () => ({
+  NotificationBell: () => null,
+}));
 
 beforeEach(() => {
   localStorage.clear();

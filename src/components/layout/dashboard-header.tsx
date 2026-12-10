@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { MaskIcon } from "./mask-icon";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 
 type DashboardHeaderProps =
   | { title: string; subtitle?: string; back?: never }
@@ -40,15 +41,18 @@ export function DashboardHeader(props: DashboardHeaderProps) {
             ) : null}
           </div>
         )}
-        <span className="relative size-[56px] shrink-0 overflow-hidden rounded-full sm:size-[70px]">
-          <Image
-            src="/images/dashboard/avatar.png"
-            alt={name ? `${name}'s profile photo` : "Profile photo"}
-            fill
-            sizes="70px"
-            className="object-cover"
-          />
-        </span>
+        <div className="flex shrink-0 items-center gap-4">
+          <NotificationBell />
+          <span className="relative size-[56px] shrink-0 overflow-hidden rounded-full sm:size-[70px]">
+            <Image
+              src="/images/dashboard/avatar.png"
+              alt={name ? `${name}'s profile photo` : "Profile photo"}
+              fill
+              sizes="70px"
+              className="object-cover"
+            />
+          </span>
+        </div>
       </div>
     </header>
   );
