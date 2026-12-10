@@ -153,3 +153,14 @@ export const REFERRAL_SOURCES = [
   "Event",
   "Other",
 ] as const;
+
+// Required by the API to submit an application (`educationalQualification`);
+// not in the Figma wizard, so these options are a product assumption.
+export const EDUCATION_LEVELS = [
+  "High school diploma",
+  "Associate degree",
+  "Bachelor's degree",
+  "Master's degree",
+  "Doctorate",
+  "Other",
+] as const;

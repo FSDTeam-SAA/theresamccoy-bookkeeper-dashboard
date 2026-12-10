@@ -4,7 +4,12 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useOnboardingStore } from "../store";
 import { experienceSchema, type ExperienceValues } from "../schema";
-import { CREDENTIALS, INDUSTRIES, YEARS_OF_EXPERIENCE } from "../constants";
+import {
+  CREDENTIALS,
+  EDUCATION_LEVELS,
+  INDUSTRIES,
+  YEARS_OF_EXPERIENCE,
+} from "../constants";
 import {
   OptionGroup,
   SectionHeader,
@@ -79,6 +84,22 @@ export function ExperienceStep({ onNext, onBack }: StepProps) {
               onChange={field.onChange}
               onBlur={field.onBlur}
               triggerRef={field.ref}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="education"
+          render={({ field }) => (
+            <SelectField
+              id="education"
+              label="Highest level of education *"
+              options={EDUCATION_LEVELS}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              triggerRef={field.ref}
+              error={errors.education?.message}
             />
           )}
         />

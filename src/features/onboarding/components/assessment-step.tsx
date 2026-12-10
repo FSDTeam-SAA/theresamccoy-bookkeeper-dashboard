@@ -51,7 +51,8 @@ export function AssessmentStep({ onNext, onBack }: StepProps) {
     } else if (file.size > RESUME_MAX_BYTES) {
       setError("resumeFileName", { message: "File must be 5 MB or smaller" });
     } else {
-      // Only the file name is kept until an upload endpoint exists.
+      // The file is uploaded to the API when the user presses Next.
+      useOnboardingStore.getState().setResumeFile(file);
       setValue("resumeFileName", file.name, {
         shouldValidate: true,
         shouldDirty: true,

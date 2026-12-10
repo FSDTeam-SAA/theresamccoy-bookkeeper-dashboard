@@ -12,7 +12,7 @@ export type StepProps = {
   onBack?: () => void;
 };
 
-/** Mirrors every edit into the persisted draft so refresh/Back keep values. */
+/** Mirrors every edit into the in-session draft so Back/Next keep unsaved values. */
 export function useDraftSync<K extends keyof ApplyDraft>(
   form: UseFormReturn<ApplyDraft[K] & FieldValues>,
   key: K,
@@ -38,6 +38,9 @@ export function StepActions({
   submitLabel?: string;
   submitting?: boolean;
 }) {
+  // Block double-submits while a step is being saved to the server.
+  const saving = useOnboardingStore((s) => s.saving);
+  const busy = submitting || saving;
   return (
     <div
       className={cn(
@@ -58,13 +61,13 @@ export function StepActions({
       <Button
         type="submit"
         variant="brand"
-        disabled={submitting}
+        disabled={busy}
         className={cn(
           "h-[42px] w-full p-4 text-base font-semibold",
           submitLabel === "Next" ? "sm:w-[197px]" : "sm:w-[335px]",
         )}
       >
-        {submitLabel}
+        {saving ? "Saving…" : submitLabel}
       </Button>
     </div>
   );

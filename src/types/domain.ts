@@ -94,6 +94,32 @@ export type BookkeeperProfile = {
   availability?: string;
   uploadResume?: string;
   uploadCoverLetter?: string;
+  // Application wizard fields. Names keep the API's spellings (e.g.
+  // `resentEmployer`, `quiceBooksOnline`); they are translated only in
+  // features/onboarding/mappers.ts.
+  experience?: string;
+  highestBookkeeperCredential?: string;
+  resentEmployer?: string;
+  bookkeeperBackground?: string;
+  quiceBooksOnline?: string;
+  quickBooksDesktop?: string;
+  xero?: string;
+  freshBooks?: string;
+  waveAccounting?: string;
+  excelSheets?: string;
+  billMemo?: string;
+  gusto?: string;
+  aiTools?: string;
+  bookkeepingselect?: string[];
+  specialyTrackInterest?: string;
+  workArrangement?: string;
+  engagmentType?: string;
+  availabilityDays?: string[];
+  hourRateRange?: string;
+  mountlyInterest?: string;
+  referralSourse?: string;
+  referralName?: string;
+  additionalNote?: string;
   generatedCv?: Record<string, unknown> | null;
   cvGeneratedAt?: string;
   createdAt?: string;
