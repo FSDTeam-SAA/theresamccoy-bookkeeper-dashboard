@@ -1,48 +1,20 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { ContractDetail } from "@/features/interviews/components/contract-detail";
-import {
-  CONTRACT_DETAIL_SUBTITLE,
-  CONTRACT_REQUESTS,
-  findContract,
-} from "@/features/interviews/constants";
+import { CONTRACT_DETAIL_SUBTITLE } from "@/features/interviews/constants";
 
-type Params = { id: string };
+export const metadata: Metadata = { title: "Contract | Bookkeeper Dashboard" };
 
-export const dynamicParams = false;
-
-export function generateStaticParams(): Params[] {
-  return CONTRACT_REQUESTS.map(({ id }) => ({ id }));
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<Params>;
-}): Promise<Metadata> {
-  const { id } = await params;
-  const contract = findContract(id);
-  return {
-    title: `${contract?.detail.title ?? "Contract"} | Bookkeeper Dashboard`,
-  };
-}
-
+/** `id` is the engagement id. */
 export default async function ContractDetailPage({
   params,
 }: {
-  params: Promise<Params>;
+  params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const contract = findContract(id);
-  if (!contract) notFound();
-
   return (
     <>
-      <DashboardHeader
-        title={contract.detail.title}
-        subtitle={CONTRACT_DETAIL_SUBTITLE}
-      />
+      <DashboardHeader title="Contract" subtitle={CONTRACT_DETAIL_SUBTITLE} />
       <ContractDetail id={id} />
     </>
   );

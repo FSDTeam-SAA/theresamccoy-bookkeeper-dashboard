@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
-import { INTERVIEW_REQUESTS } from "../constants";
-import { useRequestsHydrated } from "../hooks/use-requests-hydrated";
-import { useRequestsStore } from "../store";
-import type { InterviewRequest } from "../types";
+import { useRequests, useRespondToRequest } from "../api";
+import { requestToCard } from "../mappers";
+import type { ApiRequest } from "../types";
 import {
   ConfirmDialog,
   CountBadge,
@@ -18,33 +18,35 @@ import {
   primaryAction,
 } from "./request-ui";
 
-function InterviewActions({ request }: { request: InterviewRequest }) {
-  const hydrated = useRequestsHydrated();
-  const decision = useRequestsStore((state) => state.interviews[request.id]);
-  const decide = useRequestsStore((state) => state.decideInterview);
-  const undo = useRequestsStore((state) => state.undoInterview);
+function InterviewActions({ request }: { request: ApiRequest }) {
+  const respond = useRespondToRequest();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const card = requestToCard(request);
 
-  if (hydrated && decision) {
+  const run = async (decision: "accept" | "reject") => {
+    try {
+      await respond.mutateAsync({ id: request._id, decision });
+      toast.success(
+        decision === "accept" ? "Interview accepted" : "Interview rejected",
+        {
+          description: `${card.company} will be notified.`,
+        },
+      );
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Could not update this request."));
+    }
+  };
+
+  if (request.status !== "pending") {
     return (
-      <div className="flex flex-col items-start gap-3 md:items-stretch">
-        <StatusBadge
-          tone={decision === "accepted" ? "success" : "danger"}
-          className="py-2 text-[14px]"
-        >
-          {decision === "accepted"
-            ? "Interview accepted"
-            : "Interview rejected"}
-        </StatusBadge>
-        <Button
-          type="button"
-          variant="brand-outline"
-          onClick={() => undo(request.id)}
-          className={primaryAction}
-        >
-          Undo
-        </Button>
-      </div>
+      <StatusBadge
+        tone={request.status === "accepted" ? "success" : "danger"}
+        className="py-2 text-[14px]"
+      >
+        {request.status === "accepted"
+          ? "Interview accepted"
+          : "Interview rejected"}
+      </StatusBadge>
     );
   }
 
@@ -53,12 +55,8 @@ function InterviewActions({ request }: { request: InterviewRequest }) {
       <Button
         type="button"
         variant="brand"
-        onClick={() => {
-          decide(request.id, "accepted");
-          toast.success("Interview accepted", {
-            description: `${request.company} will be notified.`,
-          });
-        }}
+        disabled={respond.isPending}
+        onClick={() => void run("accept")}
         className={cn(primaryAction, "text-mist")}
       >
         Accept Interview
@@ -66,6 +64,7 @@ function InterviewActions({ request }: { request: InterviewRequest }) {
       <Button
         type="button"
         variant="outline"
+        disabled={respond.isPending}
         onClick={() => setConfirmOpen(true)}
         className={cn(primaryAction, "shadow-none", dangerOutline)}
       >
@@ -75,25 +74,25 @@ function InterviewActions({ request }: { request: InterviewRequest }) {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Reject this interview?"
-        description={`${request.company} will be told you're not available for “${request.project}”.`}
+        description={`${card.company} will be told you're not available for “${card.project}”.`}
         confirmLabel="Reject interview"
         onConfirm={() => {
-          decide(request.id, "declined");
           setConfirmOpen(false);
-          toast("Interview rejected");
+          void run("reject");
         }}
       />
     </>
   );
 }
 
-/** Requests → Interview tab (Figma 11574:12992). */
+/** Requests → Interview tab. Pending requests first; answered ones stay visible with their outcome. */
 export function InterviewRequests() {
-  const hydrated = useRequestsHydrated();
-  const decisions = useRequestsStore((state) => state.interviews);
-  const pending = INTERVIEW_REQUESTS.filter(
-    (request) => !hydrated || !decisions[request.id],
+  const query = useRequests();
+  const all = query.data ?? [];
+  const requests = [...all].sort(
+    (a, b) => Number(b.status === "pending") - Number(a.status === "pending"),
   );
+  const pending = all.filter((r) => r.status === "pending").length;
 
   return (
     <div className="flex flex-col gap-6 px-4 py-5 sm:px-6">
@@ -109,20 +108,30 @@ export function InterviewRequests() {
           >
             Interview Requests
           </h2>
-          <CountBadge
-            count={pending.length}
-            label="pending interview requests"
-          />
+          <CountBadge count={pending} label="pending interview requests" />
         </div>
-        <ul className="flex flex-col gap-6">
-          {INTERVIEW_REQUESTS.map((request) => (
-            <RequestCard
-              key={request.id}
-              request={request}
-              actions={<InterviewActions request={request} />}
-            />
-          ))}
-        </ul>
+        {query.isLoading ? (
+          <p>Loading requests…</p>
+        ) : query.isError ? (
+          <p role="alert" className="text-red-600">
+            {getErrorMessage(query.error, "We couldn't load your requests.")}
+          </p>
+        ) : requests.length === 0 ? (
+          <p className="rounded-[12px] bg-white p-6 text-[16px] text-[#6a6a6a]">
+            No interview requests yet. Once your profile is approved, business
+            owners can invite you here.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-6">
+            {requests.map((request) => (
+              <RequestCard
+                key={request._id}
+                request={requestToCard(request)}
+                actions={<InterviewActions request={request} />}
+              />
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

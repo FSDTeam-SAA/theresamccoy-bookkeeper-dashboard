@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { toast } from "sonner";
 import { MaskIcon } from "@/components/layout/mask-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,31 +15,16 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  COMING_SOON,
   CONTRACTS_HREF,
   ICONS,
-  MAX_UPLOAD_BYTES,
+  MEETINGS_HREF,
   REQUESTS_HREF,
 } from "../constants";
 import type { BusinessRequest, DetailRow } from "../types";
 
-export const notifyComingSoon = (feature: string) =>
-  toast.info(`${feature} is coming soon`, { description: COMING_SOON });
-
-/** Returns an error message, or null when the file is acceptable. */
-export function validateUpload(file: File, accept: string) {
-  const allowed = accept.split(",").map((ext) => ext.trim().toLowerCase());
-  const name = file.name.toLowerCase();
-  if (!allowed.some((ext) => name.endsWith(ext))) {
-    return `Unsupported file type. Use ${allowed.join(", ").toUpperCase()}.`;
-  }
-  if (file.size > MAX_UPLOAD_BYTES) return "File is larger than 10 MB.";
-  return null;
-}
-
 /* ---------- tabs (Figma 11716:13628) ---------- */
 
-type TabKey = "interview" | "contracts";
+type TabKey = "interview" | "contracts" | "meetings";
 
 const tabBase =
   "inline-flex h-10 min-w-[136px] flex-1 items-center justify-center rounded-[4px] px-3 text-[14px] leading-[1.2] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-400/40 sm:flex-none";
@@ -53,6 +37,7 @@ export function RequestsTabs({ active }: { active: TabKey }) {
   const tabs = [
     { key: "interview", label: "Interview", href: REQUESTS_HREF },
     { key: "contracts", label: "Contract Signing", href: CONTRACTS_HREF },
+    { key: "meetings", label: "Meeting Link", href: MEETINGS_HREF },
   ] as const;
 
   return (
@@ -67,15 +52,6 @@ export function RequestsTabs({ active }: { active: TabKey }) {
           {tab.label}
         </Link>
       ))}
-      {/* No Meeting Link design yet — keep the tab visible but inert. */}
-      <button
-        type="button"
-        aria-disabled="true"
-        onClick={() => notifyComingSoon("Meeting links")}
-        className={cn(tabBase, tabIdle, "cursor-not-allowed")}
-      >
-        Meeting Link
-      </button>
     </nav>
   );
 }

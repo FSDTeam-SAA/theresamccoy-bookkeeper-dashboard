@@ -1,6 +1,8 @@
+/** API shapes (integration guide §3.7). Requests/meetings use profile ids; engagements use user ids. */
+
 export type DetailRow = { label: string; value: string };
 
-/** Fields shared by interview and contract request cards. */
+/** What a request/contract card displays. */
 export type BusinessRequest = {
   id: string;
   company: string;
@@ -10,24 +12,51 @@ export type BusinessRequest = {
   deadline: string;
 };
 
-export type InterviewRequest = BusinessRequest;
-
-export type ScopeStatus = "complete" | "in-progress" | "pending";
-
-export type ContractDetail = {
-  title: string;
-  status: string;
-  description: string;
-  scope: { label: string; status: ScopeStatus }[];
-  files: { id: string; name: string }[];
-  info: DetailRow[];
-  timeline: { date: string; label: string }[];
+export type ApiRequest = {
+  _id: string;
+  status: "pending" | "accepted" | "rejected";
+  projectTitle?: string;
+  projectValue?: number;
+  deadline?: string;
+  note?: string;
+  createdAt: string;
+  businessId?: { businessName?: string; fullName?: string } | string;
 };
 
-export type ContractRequest = BusinessRequest & { detail: ContractDetail };
+export type ApiMeeting = {
+  _id: string;
+  date: string;
+  time: string;
+  meetingLink: string;
+  status: "pending" | "scheduled" | "completed" | "cancelled";
+  meetingNote?: string;
+  requestId?: { projectTitle?: string } | string;
+  businessId?: { businessName?: string; fullName?: string } | string;
+};
 
-export type InterviewDecision = "accepted" | "declined";
+export type EngagementStatus =
+  | "contacted"
+  | "bookkeeper_signed"
+  | "awaiting_payment"
+  | "active"
+  | "completed"
+  | "cancelled";
 
-export type ContractDecision =
-  | { status: "signed"; signatureFile: string; at: string }
-  | { status: "declined"; at: string };
+export type ApiEngagement = {
+  _id: string;
+  status: EngagementStatus;
+  paymentStatus: "unpaid" | "paid";
+  projectTitle?: string;
+  projectDetails: string;
+  contractText?: string;
+  projectValueCents?: number;
+  deadline?: string;
+  createdAt: string;
+  bookkeeperSignedAt?: string;
+  businessSignedAt?: string;
+  declineReason?: string;
+  businessId?: { firstName?: string; lastName?: string } | string;
+  scopeSummary: { title: string; status: string }[];
+  projectFiles: { name: string; url: string }[];
+  timeline: { title: string; date?: string; completed?: boolean }[];
+};

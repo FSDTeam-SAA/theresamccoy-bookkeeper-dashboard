@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
-import { CONTRACT_REQUESTS, contractHref } from "../constants";
-import { useRequestsHydrated } from "../hooks/use-requests-hydrated";
-import { useRequestsStore } from "../store";
-import type { ContractRequest } from "../types";
+import { useEngagements } from "../api";
+import { contractHref } from "../constants";
+import { ENGAGEMENT_STATUS, engagementToCard } from "../mappers";
+import type { ApiEngagement } from "../types";
 import {
   CountBadge,
   RequestCard,
@@ -15,11 +16,10 @@ import {
   primaryAction,
 } from "./request-ui";
 
-function ContractActions({ contract }: { contract: ContractRequest }) {
-  const hydrated = useRequestsHydrated();
-  const decision = useRequestsStore((state) => state.contracts[contract.id]);
-  const href = contractHref(contract.id);
-
+function ContractActions({ contract }: { contract: ApiEngagement }) {
+  const href = contractHref(contract._id);
+  const status = ENGAGEMENT_STATUS[contract.status];
+  const needsSignature = contract.status === "contacted";
   return (
     <>
       <Button
@@ -27,18 +27,14 @@ function ContractActions({ contract }: { contract: ContractRequest }) {
         variant="brand"
         className={cn(primaryAction, "text-mist")}
       >
-        <Link href={href} aria-label={`View contract: ${contract.project}`}>
+        <Link
+          href={href}
+          aria-label={`View contract: ${contract.projectTitle ?? "project"}`}
+        >
           View
         </Link>
       </Button>
-      {hydrated && decision ? (
-        <StatusBadge
-          tone={decision.status === "signed" ? "success" : "danger"}
-          className="min-h-11 text-[14px]"
-        >
-          {decision.status === "signed" ? "Signed" : "Declined"}
-        </StatusBadge>
-      ) : (
+      {needsSignature ? (
         <Button
           asChild
           variant="brand-outline"
@@ -46,23 +42,28 @@ function ContractActions({ contract }: { contract: ContractRequest }) {
         >
           <Link
             href={`${href}#sign`}
-            aria-label={`Sign contract: ${contract.project}`}
+            aria-label={`Sign contract: ${contract.projectTitle ?? "project"}`}
           >
             Sign
           </Link>
         </Button>
+      ) : (
+        <StatusBadge tone={status.tone} className="min-h-11 text-[14px]">
+          {status.label}
+        </StatusBadge>
       )}
     </>
   );
 }
 
-/** Requests → Contract Signing tab (Figma 11574:13071). */
+/** Requests → Contract Signing tab: one card per engagement the admin created for me. */
 export function ContractRequests() {
-  const hydrated = useRequestsHydrated();
-  const decisions = useRequestsStore((state) => state.contracts);
-  const pending = CONTRACT_REQUESTS.filter(
-    (contract) => !hydrated || !decisions[contract.id],
+  const query = useEngagements();
+  const contracts = [...(query.data ?? [])].sort(
+    (a, b) =>
+      Number(b.status === "contacted") - Number(a.status === "contacted"),
   );
+  const pending = contracts.filter((c) => c.status === "contacted").length;
 
   return (
     <div className="flex flex-col gap-6 px-4 py-5 sm:px-6">
@@ -78,20 +79,30 @@ export function ContractRequests() {
           >
             Contract Requests
           </h2>
-          <CountBadge
-            count={pending.length}
-            label="contracts awaiting signature"
-          />
+          <CountBadge count={pending} label="contracts awaiting signature" />
         </div>
-        <ul className="flex flex-col gap-6">
-          {CONTRACT_REQUESTS.map((contract) => (
-            <RequestCard
-              key={contract.id}
-              request={contract}
-              actions={<ContractActions contract={contract} />}
-            />
-          ))}
-        </ul>
+        {query.isLoading ? (
+          <p>Loading contracts…</p>
+        ) : query.isError ? (
+          <p role="alert" className="text-red-600">
+            {getErrorMessage(query.error, "We couldn't load your contracts.")}
+          </p>
+        ) : contracts.length === 0 ? (
+          <p className="rounded-[12px] bg-white p-6 text-[16px] text-[#6a6a6a]">
+            No contracts yet. After an interview, the team prepares a contract
+            and it appears here to sign.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-6">
+            {contracts.map((contract) => (
+              <RequestCard
+                key={contract._id}
+                request={engagementToCard(contract)}
+                actions={<ContractActions contract={contract} />}
+              />
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
