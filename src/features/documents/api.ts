@@ -6,13 +6,17 @@ import { getPage, sendData, toFormData, type ListParams } from "@/lib/http";
 import type { DocumentCategory, VaultDocument } from "./types";
 
 const UPLOAD_TIMEOUT_MS = 60_000;
+
+export type DocumentParams = ListParams & {
+  category?: string;
+  engagementId?: string;
+};
 export const documentKeys = {
   all: ["documents"] as const,
-  list: (params: ListParams & { category?: string }) =>
-    ["documents", "list", params] as const,
+  list: (params: DocumentParams) => ["documents", "list", params] as const,
 };
 
-export function useDocuments(params: ListParams & { category?: string } = {}) {
+export function useDocuments(params: DocumentParams = {}) {
   return useQuery({
     queryKey: documentKeys.list(params),
     queryFn: () => getPage<VaultDocument>("/documents", params as ListParams),
@@ -26,12 +30,17 @@ export function useUploadDocument() {
       file: File;
       title?: string;
       category: DocumentCategory;
+      engagementId?: string;
     }) =>
       sendData<VaultDocument>(
         "post",
         "/documents",
         toFormData(
-          { title: input.title, category: input.category },
+          {
+            title: input.title,
+            category: input.category,
+            engagementId: input.engagementId,
+          },
           { file: input.file },
         ),
         { timeout: UPLOAD_TIMEOUT_MS },

@@ -59,4 +59,14 @@ export type ApiEngagement = {
   scopeSummary: { title: string; status: string }[];
   projectFiles: { name: string; url: string }[];
   timeline: { title: string; date?: string; completed?: boolean }[];
+  milestones?: ApiMilestone[];
+};
+
+export type ApiMilestone = {
+  _id: string;
+  title: string;
+  description?: string;
+  dueDate?: string;
+  status: "pending" | "in_progress" | "done";
+  completedAt?: string;
 };

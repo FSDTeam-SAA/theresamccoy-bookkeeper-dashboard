@@ -1,65 +1,53 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import Link from "next/link";
 import { ApplicationsPagination } from "@/features/applications/components/applications-pagination";
+import { useEngagements } from "@/features/interviews/api";
+import { CONTRACTS_HREF } from "@/features/interviews/constants";
+import {
+  ENGAGEMENT_STATUS,
+  engagementClient,
+} from "@/features/interviews/mappers";
+import { contractCode, formatCents, formatDate } from "@/lib/format";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import {
-  ENGAGEMENTS,
   ENGAGEMENTS_PAGE_SIZE,
   ENGAGEMENT_SECTION_DESCRIPTION,
   ENGAGEMENT_SECTION_TITLE,
-  ENGAGEMENT_STATUS_STYLES,
-  SIGN_COMING_SOON,
+  engagementHref,
 } from "../constants";
-import type { Engagement } from "../types";
 
 const COLUMNS = [
   "Engagement ID",
-  "Bookkeeper",
+  "Client",
   "Project / Work",
   "Contract Date",
-  "Contract Period",
+  "Deadline",
   "Contract Value",
   "Status",
 ] as const;
-
+const TONES = {
+  success: "bg-[rgba(69,132,93,0.1)] text-[#45845d]",
+  warning: "bg-[rgba(96,157,207,0.1)] text-[#609dcf]",
+  neutral: "bg-[rgba(164,141,7,0.1)] text-[#a48d07]",
+  danger: "bg-[#fdecec] text-[#b91c1c]",
+} as const;
 const pill =
   "inline-flex items-center justify-center rounded-[4px] p-2 text-[14px] leading-[1.2] font-medium whitespace-nowrap";
 const cell =
   "h-[72px] px-6 py-4 text-center text-[16px] leading-[1.2] font-light whitespace-nowrap text-muted-text";
 
-function StatusCell({ engagement }: { engagement: Engagement }) {
-  const className = cn(pill, ENGAGEMENT_STATUS_STYLES[engagement.status]);
-
-  // "Sign" is the bookkeeper's call to action on a contract awaiting them.
-  if (engagement.status === "Sign") {
-    return (
-      <button
-        type="button"
-        onClick={() => toast.info(SIGN_COMING_SOON)}
-        aria-label={`Sign contract ${engagement.id}`}
-        className={cn(
-          className,
-          "cursor-pointer outline-none hover:bg-[rgba(96,157,207,0.2)] focus-visible:ring-[3px] focus-visible:ring-brand-400/40",
-        )}
-      >
-        Sign
-      </button>
-    );
-  }
-  return <span className={className}>{engagement.status}</span>;
-}
-
-/** Contracts table (Figma 11572:5287). */
+/** All of my contracts and projects (`GET /engagement`). */
 export function EngagementTable() {
+  const query = useEngagements();
   const [page, setPage] = useState(1);
-  const total = ENGAGEMENTS.length;
+  const all = query.data ?? [];
+  const total = all.length;
   const pageCount = Math.max(1, Math.ceil(total / ENGAGEMENTS_PAGE_SIZE));
-  const start = (page - 1) * ENGAGEMENTS_PAGE_SIZE;
-  const rows = ENGAGEMENTS.slice(start, start + ENGAGEMENTS_PAGE_SIZE);
-  const first = total === 0 ? 0 : start + 1;
-  const last = start + rows.length;
+  const start = (Math.min(page, pageCount) - 1) * ENGAGEMENTS_PAGE_SIZE;
+  const rows = all.slice(start, start + ENGAGEMENTS_PAGE_SIZE);
 
   return (
     <section
@@ -78,64 +66,99 @@ export function EngagementTable() {
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-[12px] border border-[#e6e7e6] bg-white">
-        <table className="w-full min-w-[960px] border-collapse">
-          <caption className="sr-only">Contracts</caption>
-          <thead>
-            <tr className="bg-brand-50">
-              {COLUMNS.map((column, index) => (
-                <th
-                  key={column}
-                  scope="col"
-                  className={cn(
-                    "h-11 px-6 py-3 text-[12px] leading-[1.2] font-light whitespace-nowrap text-ink",
-                    index === 0 ? "text-left" : "text-center",
-                  )}
-                >
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((engagement) => (
-              <tr
-                key={engagement.id}
-                className="border-b border-[#e6e7e6] last:border-b-0"
-              >
-                <th
-                  scope="row"
-                  className="h-[72px] px-6 py-4 text-left text-[16px] leading-[1.2] font-normal whitespace-nowrap text-[#102a2b]"
-                >
-                  {engagement.id}
-                </th>
-                <td className={cell}>{engagement.bookkeeper}</td>
-                <td className={cell}>{engagement.project}</td>
-                <td className={cell}>{engagement.contractDate}</td>
-                <td className={cell}>{engagement.contractPeriod}</td>
-                <td className={cell}>{engagement.contractValue}</td>
-                <td className={cell}>
-                  <StatusCell engagement={engagement} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <p
-          aria-live="polite"
-          className="font-sans text-[16px] leading-[1.5] text-[#68706a]"
-        >
-          Showing {first} to {last} of {total} results
+      {query.isLoading ? (
+        <p>Loading engagements…</p>
+      ) : query.isError ? (
+        <p role="alert" className="text-red-600">
+          {getErrorMessage(query.error, "We couldn't load your engagements.")}
         </p>
-        <ApplicationsPagination
-          page={page}
-          pageCount={pageCount}
-          onPageChange={setPage}
-        />
-      </div>
+      ) : total === 0 ? (
+        <p className="rounded-[12px] bg-white p-6 text-[16px] text-[#6a6a6a]">
+          No engagements yet. They appear here once a business sends you a
+          contract.
+        </p>
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-[12px] border border-[#e6e7e6] bg-white">
+            <table className="w-full min-w-[960px] border-collapse">
+              <caption className="sr-only">Engagements</caption>
+              <thead>
+                <tr className="bg-brand-50">
+                  {COLUMNS.map((c, i) => (
+                    <th
+                      key={c}
+                      scope="col"
+                      className={cn(
+                        "h-11 px-6 py-3 text-[12px] leading-[1.2] font-light whitespace-nowrap text-ink",
+                        i === 0 ? "text-left" : "text-center",
+                      )}
+                    >
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((e) => {
+                  const status = ENGAGEMENT_STATUS[e.status];
+                  const href =
+                    e.status === "contacted"
+                      ? `${CONTRACTS_HREF}/${e._id}#sign`
+                      : engagementHref(e._id);
+                  return (
+                    <tr
+                      key={e._id}
+                      className="border-b border-[#e6e7e6] last:border-b-0"
+                    >
+                      <th
+                        scope="row"
+                        className="h-[72px] px-6 py-4 text-left text-[16px] font-normal whitespace-nowrap text-[#102a2b]"
+                      >
+                        <Link
+                          href={engagementHref(e._id)}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {contractCode(e._id)}
+                        </Link>
+                      </th>
+                      <td className={cell}>{engagementClient(e)}</td>
+                      <td className={cell}>{e.projectTitle ?? "—"}</td>
+                      <td className={cell}>{formatDate(e.createdAt)}</td>
+                      <td className={cell}>
+                        {e.deadline ? formatDate(e.deadline) : "—"}
+                      </td>
+                      <td className={cell}>
+                        {formatCents(e.projectValueCents)}
+                      </td>
+                      <td className={cell}>
+                        <Link
+                          href={href}
+                          className={cn(pill, TONES[status.tone])}
+                        >
+                          {e.status === "contacted" ? "Sign" : status.label}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <p
+              aria-live="polite"
+              className="font-sans text-[16px] text-[#68706a]"
+            >
+              Showing {start + 1} to {start + rows.length} of {total} results
+            </p>
+            <ApplicationsPagination
+              page={page}
+              pageCount={pageCount}
+              onPageChange={setPage}
+            />
+          </div>
+        </>
+      )}
     </section>
   );
 }
