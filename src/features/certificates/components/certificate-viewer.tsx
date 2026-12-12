@@ -2,14 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { MaskIcon } from "@/components/layout/mask-icon";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
+import { holderName } from "../api";
 import { CERTIFICATES_HREF, CERTIFICATE_ICONS } from "../constants";
 import type { Certificate } from "../types";
 import { DownloadPdfButton } from "./download-pdf-button";
 
 /**
- * Certificate viewer (Figma 11380:12712). Figma only has a grey placeholder
- * for the document, so the preview is composed from the certificate data at
- * the same 1134×624 proportions until real certificate artwork exists.
+ * Certificate viewer: a preview composed from the certificate record. The
+ * downloadable PDF is rendered by the API.
  */
 export function CertificateViewer({
   certificate,
@@ -20,7 +21,7 @@ export function CertificateViewer({
     <div className="flex justify-center px-4 py-6 sm:px-10 sm:py-[75px]">
       <div className="flex w-full max-w-[1134px] flex-col items-center gap-10">
         <figure
-          aria-label={`${certificate.kind}: ${certificate.course}`}
+          aria-label={`Certificate of Completion: ${certificate.courseId?.name ?? certificate.title}`}
           className="flex min-h-[320px] w-full sm:aspect-[1134/624] sm:min-h-0 flex-col items-center justify-center gap-[3%] border-[6px] border-double border-brand-800 bg-white p-[4%] text-center"
         >
           {/* Same crop as BrandLogo, without its dashboard link. */}
@@ -36,24 +37,26 @@ export function CertificateViewer({
             </span>
           </span>
           <p className="text-[clamp(10px,1.6vw,16px)] tracking-[0.2em] text-muted-text uppercase">
-            {certificate.kind}
+            Certificate of Completion
           </p>
           <p className="text-[clamp(12px,1.4vw,16px)] font-light text-[#6a6a6a]">
             This certifies that
           </p>
           <p className="text-[clamp(20px,3.4vw,40px)] leading-[1.2] font-medium text-brand-900">
-            {certificate.awardedTo}
+            {holderName(certificate)}
           </p>
           <p className="text-[clamp(12px,1.4vw,16px)] font-light text-[#6a6a6a]">
             has completed
           </p>
           <p className="text-[clamp(16px,2.2vw,26px)] leading-[1.2] font-semibold text-ink">
-            {certificate.course}
+            {certificate.courseId?.name ?? certificate.title}
           </p>
           <figcaption className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-[clamp(11px,1.3vw,14px)] text-[#6a6a6a]">
-            <span>{certificate.completionDate}</span>
-            <span>{certificate.lessons} lessons</span>
-            <span>Instructor: {certificate.instructor}</span>
+            <span>{formatDate(certificate.issueDate, "MMMM d, yyyy")}</span>
+            <span>ID: {certificate.certificateID}</span>
+            {certificate.courseId?.instructor ? (
+              <span>Instructor: {certificate.courseId.instructor}</span>
+            ) : null}
           </figcaption>
         </figure>
 
@@ -73,7 +76,7 @@ export function CertificateViewer({
           </Button>
           <DownloadPdfButton
             variant="brand"
-            course={certificate.course}
+            certificate={certificate}
             className="sm:w-[211px]"
           />
         </div>

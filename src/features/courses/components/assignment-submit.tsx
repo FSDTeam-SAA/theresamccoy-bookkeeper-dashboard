@@ -8,23 +8,26 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getErrorMessage } from "@/lib/http";
+import { formatDate } from "@/lib/format";
+import { useSubmissions, useSubmitAssignment } from "../api";
 import {
   ICONS,
   UPLOAD_ACCEPT,
   UPLOAD_MAX_BYTES,
   courseAssignmentsHref,
-  findAssignment,
-  findCourse,
 } from "../constants";
-import { progressKey, useCoursesStore } from "../store";
-import { AssignmentStatus } from "./assignment-status";
+import type { MyCourse } from "../types";
+import { findLesson } from "../utils";
+import { AssignmentStatus } from "./assignments-tab";
+import { CourseGate } from "./course-gate";
 
 const ALLOWED_EXTENSIONS = UPLOAD_ACCEPT.split(",");
 
 function validateFile(file: File): string | undefined {
   const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
   if (!ALLOWED_EXTENSIONS.includes(extension))
-    return "Upload a PDF, DOCX or XLSX file.";
+    return "Upload a PDF, Word, Excel, CSV, text or image file.";
   if (file.size > UPLOAD_MAX_BYTES) return "That file is larger than 10 MB.";
   return undefined;
 }
@@ -39,11 +42,11 @@ const formatSize = (bytes: number) =>
  * it works by click and keyboard as well as drag and drop. The upload API does
  * not exist yet, so a submission is recorded locally by file name.
  */
-export function AssignmentSubmit({
-  slug,
+function AssignmentSubmitInner({
+  course,
   assignmentId,
 }: {
-  slug: string;
+  course: MyCourse;
   assignmentId: string;
 }) {
   const router = useRouter();
@@ -54,11 +57,13 @@ export function AssignmentSubmit({
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<string>();
   const [dragging, setDragging] = useState(false);
-  const submitAssignment = useCoursesStore((state) => state.submitAssignment);
-
-  const course = findCourse(slug)!;
-  const assignment = findAssignment(slug, assignmentId)!;
-  const backHref = courseAssignmentsHref(slug);
+  const upload = useSubmitAssignment(course._id, assignmentId);
+  const submissions = useSubmissions(course._id);
+  const found = findLesson(course, assignmentId);
+  const backHref = courseAssignmentsHref(course._id);
+  const submission = submissions.data?.find(
+    (s) => String(s.lessonId) === assignmentId,
+  );
 
   const choose = (next: File | undefined) => {
     if (!next) return;
@@ -73,16 +78,24 @@ export function AssignmentSubmit({
     choose(event.dataTransfer.files[0]);
   };
 
-  const onUpload = () => {
+  const onUpload = async () => {
     if (!file) {
       setError("Choose a file to upload.");
       dropzoneRef.current?.focus();
       return;
     }
-    submitAssignment(progressKey(slug, assignmentId), file.name);
-    toast.success("Assignment submitted", { description: file.name });
-    router.push(backHref);
+    try {
+      await upload.mutateAsync(file);
+      toast.success("Assignment submitted", { description: file.name });
+      router.push(backHref);
+    } catch (e) {
+      setError(getErrorMessage(e, "Upload failed. Please try again."));
+    }
   };
+
+  if (!found?.lesson.assignmentTitle)
+    return <p className="px-4 py-5 sm:px-6">This assignment doesn’t exist.</p>;
+  const { lesson } = found;
 
   return (
     <div className="px-4 py-5 sm:px-6 sm:py-6">
@@ -92,30 +105,30 @@ export function AssignmentSubmit({
       >
         <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-[6px] text-[14px] leading-[1.2] text-[#6a6a6a]">
-            <p className="uppercase">Assignment · {course.title}</p>
+            <p className="uppercase">Assignment · {course.name}</p>
             <h1
               id="assignment-title"
               className="text-[20px] font-semibold text-ink sm:text-[24px]"
             >
-              {assignment.title}
+              {lesson.assignmentTitle}
             </h1>
             <p>
-              Due: {assignment.due} · Instructor: {assignment.instructor}
+              {lesson.assignmentDueDate
+                ? `Due: ${formatDate(lesson.assignmentDueDate)} · `
+                : ""}
+              Lesson: {lesson.name}
             </p>
           </div>
-          <AssignmentStatus slug={slug} assignmentId={assignmentId} />
+          {submissions.isSuccess && (
+            <AssignmentStatus submission={submission} />
+          )}
         </div>
 
         <section className="flex flex-col gap-4 rounded-[8px] bg-[#f5f5f5] p-4 text-[16px] leading-[1.5] text-[#6a6a6a]">
           <h2 className="text-[20px] leading-[1.2] font-semibold text-ink">
             Instructions
           </h2>
-          <p>{assignment.lead}</p>
-          <ul className="flex list-disc flex-col gap-1 ps-6">
-            {assignment.tasks.map((task) => (
-              <li key={task}>{task}</li>
-            ))}
-          </ul>
+          <p className="whitespace-pre-line">{lesson.assignmentInstructions}</p>
         </section>
 
         <section className="flex flex-col gap-3">
@@ -161,7 +174,7 @@ export function AssignmentSubmit({
                 Click to upload or drag and drop
               </span>
               <span className="text-[14px] leading-[1.2] font-light">
-                PDF, DOCX, XLSX up to 10 MB
+                PDF, Word, Excel, CSV, text or image up to 10 MB
               </span>
             </span>
           </button>
@@ -200,10 +213,11 @@ export function AssignmentSubmit({
           <Button
             type="button"
             variant="brand"
-            onClick={onUpload}
+            onClick={() => void onUpload()}
+            disabled={upload.isPending}
             className="h-[42px] w-[129px] rounded-[8px] p-4 text-[14px] leading-[1.5] font-semibold"
           >
-            Upload
+            {upload.isPending ? "Uploading…" : "Upload"}
             <Image src={ICONS.uploadLight} width={18} height={18} alt="" />
           </Button>
           <Button
@@ -216,5 +230,21 @@ export function AssignmentSubmit({
         </div>
       </article>
     </div>
+  );
+}
+
+export function AssignmentSubmit({
+  courseId,
+  assignmentId,
+}: {
+  courseId: string;
+  assignmentId: string;
+}) {
+  return (
+    <CourseGate courseId={courseId}>
+      {(course) => (
+        <AssignmentSubmitInner course={course} assignmentId={assignmentId} />
+      )}
+    </CourseGate>
   );
 }

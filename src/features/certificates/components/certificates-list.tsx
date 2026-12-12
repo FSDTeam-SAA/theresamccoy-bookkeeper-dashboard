@@ -1,8 +1,13 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
-import { CERTIFICATES, CERTIFICATE_ICONS, certificateHref } from "../constants";
+import { useBadges, useCertificates } from "../api";
+import { CERTIFICATE_ICONS, certificateHref } from "../constants";
 import type { Certificate } from "../types";
 import { DownloadPdfButton } from "./download-pdf-button";
 
@@ -28,7 +33,8 @@ function Detail({
 }
 
 function CertificateCard({ certificate }: { certificate: Certificate }) {
-  const titleId = `certificate-${certificate.id}-title`;
+  const titleId = `certificate-${certificate._id}-title`;
+  const course = certificate.courseId?.name ?? certificate.title;
 
   return (
     <li
@@ -44,37 +50,34 @@ function CertificateCard({ certificate }: { certificate: Certificate }) {
         >
           <div className="flex flex-col gap-1 leading-[1.5]">
             <dt className="text-[12px] text-[#6a6a6a] uppercase">
-              {certificate.kind}
+              Certificate of Completion
             </dt>
             <dd id={titleId} className="text-[18px] text-ink">
-              {certificate.course}
+              {course}
             </dd>
           </div>
           <p className="text-[16px] leading-[1.2] text-[#6a6a6a]">
-            Awarded to {certificate.awardedTo}
+            Earned {formatDate(certificate.issueDate)}
           </p>
         </div>
         <Detail
-          label="Completion Date"
-          value={certificate.completionDate}
+          label="Issued"
+          value={formatDate(certificate.issueDate)}
           className={cn("sm:w-[185px] sm:px-5", divider)}
         />
         <Detail
-          label="Lessons"
-          value={String(certificate.lessons)}
+          label="Certificate ID"
+          value={certificate.certificateID}
           className={cn("sm:w-[190px] sm:px-5", divider)}
         />
         <Detail
           label="Instructor"
-          value={certificate.instructor}
+          value={certificate.courseId?.instructor ?? "—"}
           className="sm:w-[144px] sm:px-5"
         />
       </dl>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4 min-[1760px]:items-end min-[1760px]:justify-end min-[1760px]:gap-6">
-        <p className="text-[16px] leading-[1.2] font-light text-[#6a6a6a] min-[1760px]:flex-1 min-[1760px]:text-right">
-          {certificate.duration}
-        </p>
         <div className="flex flex-col gap-2 sm:flex-row min-[1760px]:justify-end">
           <Button
             asChild
@@ -82,8 +85,8 @@ function CertificateCard({ certificate }: { certificate: Certificate }) {
             className="h-11 gap-[10px] rounded-[8px] px-8 text-[16px] leading-[1.2] font-normal text-white sm:w-[211px]"
           >
             <Link
-              href={certificateHref(certificate.id)}
-              aria-label={`View certificate for ${certificate.course}`}
+              href={certificateHref(certificate._id)}
+              aria-label={`View certificate for ${course}`}
             >
               <Image
                 src={CERTIFICATE_ICONS.badge}
@@ -96,7 +99,7 @@ function CertificateCard({ certificate }: { certificate: Certificate }) {
           </Button>
           <DownloadPdfButton
             variant="brand-outline"
-            course={certificate.course}
+            certificate={certificate}
             className="sm:w-[211px]"
           />
         </div>
@@ -105,15 +108,60 @@ function CertificateCard({ certificate }: { certificate: Certificate }) {
   );
 }
 
-/** Certificates list (Figma 11380:12577). */
-export function CertificatesList() {
+function Badges() {
+  const badges = useBadges();
+  if (!badges.data?.length) return null;
   return (
-    <div className="px-4 py-5 sm:px-10 sm:py-[38px]">
-      <ul className="flex flex-col gap-5" aria-label="Earned certificates">
-        {CERTIFICATES.map((certificate) => (
-          <CertificateCard key={certificate.id} certificate={certificate} />
+    <section
+      aria-labelledby="badges-title"
+      className="mb-8 flex flex-col gap-3"
+    >
+      <h2 id="badges-title" className="text-[20px] font-semibold text-ink">
+        Badges
+      </h2>
+      <ul className="flex flex-wrap gap-3">
+        {badges.data.map((badge) => (
+          <li
+            key={badge.key}
+            className="flex flex-col rounded-[8px] bg-white px-4 py-3 drop-shadow-[2px_3px_3px_rgba(0,0,0,0.1)]"
+          >
+            <span className="text-[16px] font-medium text-brand-900">
+              {badge.name}
+            </span>
+            <span className="text-[12px] text-[#6a6a6a]">
+              Earned {formatDate(badge.earnedAt)}
+            </span>
+          </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Earned certificates and badges. Certificates are issued automatically when a course is completed. */
+export function CertificatesList() {
+  const query = useCertificates();
+  return (
+    <div className="px-4 py-5 sm:px-10 sm:py-[38px]">
+      <Badges />
+      {query.isLoading ? (
+        <p>Loading certificates…</p>
+      ) : query.isError ? (
+        <p role="alert" className="text-red-600">
+          {getErrorMessage(query.error, "We couldn't load your certificates.")}
+        </p>
+      ) : !query.data?.length ? (
+        <p className="rounded-[8px] bg-white p-6 text-[16px] text-[#6a6a6a]">
+          No certificates yet. Finish every lesson in a course and your
+          certificate appears here automatically.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-5" aria-label="Earned certificates">
+          {query.data.map((certificate) => (
+            <CertificateCard key={certificate._id} certificate={certificate} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

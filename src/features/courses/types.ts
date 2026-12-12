@@ -1,75 +1,87 @@
+/** Shapes returned by the `/course/*` endpoints (integration guide §3.5). */
+
 export type CourseAccent = "blue" | "purple" | "teal";
 
-export type LessonStatus = "done" | "current" | "upcoming";
+export type ApiQuiz = { _id: string; question: string; options: string[] };
 
-export type Lesson = {
-  id: string;
-  title: string;
-  duration: string;
-  status: LessonStatus;
-};
-
-export type ModuleStatus = "completed" | "in-progress" | "not-started";
-
-export type CourseModule = {
-  id: string;
-  /** 1-based position shown as "Module 3: …". */
-  number: number;
-  title: string;
-  status: ModuleStatus;
-  lessonsDone: number;
-  lessonsTotal: number;
-  /** Empty when the syllabus for the module has not been published yet. */
-  lessons: Lesson[];
-};
-
-export type Assignment = {
-  id: string;
-  title: string;
-  due: string;
-  instructor: string;
-  /** One-paragraph brief shown on the course's Assignments tab. */
-  summary: string;
-  /** Intro sentence + task list shown on the submission page. */
-  lead: string;
-  tasks: string[];
-};
-
-export type Resource = {
-  id: string;
+export type ApiLesson = {
+  _id: string;
   name: string;
-  meta: string;
+  description?: string;
+  durationMinutes: number;
+  video?: string;
+  resource?: string;
+  resources: { name: string; url: string }[];
+  thumbnail?: string;
+  quizzes: ApiQuiz[];
+  assignmentTitle?: string;
+  assignmentInstructions?: string;
+  assignmentDueDate?: string;
 };
 
-export type CourseDetail = {
+export type ApiModule = { _id: string; name: string; lessons: ApiLesson[] };
+
+export type CourseSummary = {
+  _id: string;
+  name: string;
+  description?: string;
+  price: number;
   level: string;
-  lessonsTotal: number;
-  lessonsDone: number;
-  percent: number;
-  /** Module + lesson the learner should resume. */
-  currentModuleId: string;
-  currentLessonId: string;
-  modules: CourseModule[];
-  assignments: Assignment[];
-  resources: Resource[];
+  instructor?: string;
+  photo?: string;
 };
 
-export type Course = {
-  slug: string;
-  title: string;
-  instructor: string;
-  level: string;
-  accent: CourseAccent;
-  lessonsDone: number;
-  lessonsTotal: number;
-  /** Present only for courses whose content exists in the design. */
-  detail?: CourseDetail;
+/** An enrolled course (`GET /course/my/all`): full syllabus plus progress. */
+export type MyCourse = CourseSummary & {
+  modules: ApiModule[];
+  progress: { completedLessonIds: string[] } | null;
+  totalLessons: number;
+  completedLessons: number;
+  progressPercentage: number;
+  nextLessonId: string | null;
+  currentModule: { id: string; name: string; number: number } | null;
+  remainingMinutes: number;
 };
 
-export type LessonView = {
-  topic: string;
-  elapsed: string;
-  duration: string;
-  /** Playback position as a 0–100 percentage. */
-  watched: number;
+export type LearningOverview = {
+  completedCourses: number;
+  remainingLessons: number;
+  currentCourse: {
+    courseId: string;
+    name: string;
+    totalModules: number;
+    currentModule: { id: string; name: string; number: number } | null;
+    nextLessonId: string | null;
+    remainingMinutes: number;
+    progressPercentage: number;
+    completedLessons: number;
+    totalLessons: number;
+  } | null;
 };
+
+export type QuizAttempt = {
+  _id: string;
+  lessonId: string;
+  score: number;
+  passed: boolean;
+  correctAnswers: number;
+  totalQuestions: number;
+  createdAt: string;
+};
+
+export type AssignmentSubmission = {
+  _id: string;
+  lessonId: string;
+  file: string;
+  status: "submitted" | "reviewed";
+  score?: number;
+  feedback?: string;
+};
+
+export type LessonNote = {
+  lessonId: string;
+  note: string;
+  updatedAt: string | null;
+};
+
+export type LessonStatus = "done" | "current" | "upcoming";

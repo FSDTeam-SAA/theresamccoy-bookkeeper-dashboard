@@ -1,22 +1,25 @@
 "use client";
 
-import { useId } from "react";
-import Image from "next/image";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import {
-  ICONS,
-  LESSON_VIEWS,
-  findCourse,
-  findLesson,
-  lessonHref,
-} from "../constants";
-import { useCoursesHydrated } from "../hooks/use-courses-hydrated";
-import { progressKey, useCoursesStore } from "../store";
-import type { LessonStatus } from "../types";
-import { Pill, ProgressBar, notifyComingSoon } from "./course-ui";
+  useCompleteLesson,
+  useLessonNote,
+  useQuizAttempts,
+  useSaveNote,
+  useSubmitQuiz,
+} from "../api";
+import { assignmentHref, courseHref, lessonHref } from "../constants";
+import type { ApiLesson, LessonStatus, MyCourse } from "../types";
+import { findLesson, lessonStatus } from "../utils";
+import { CourseGate } from "./course-gate";
+import { Pill } from "./course-ui";
 
 const panel = "rounded-[12px] bg-white";
+const NOTE_SAVE_MS = 1200;
 const statusPill: Record<
   LessonStatus,
   { label: string; tone: "info" | "success" }
@@ -26,96 +29,175 @@ const statusPill: Record<
   upcoming: { label: "Not Started", tone: "info" },
 };
 
-function LessonMarker({ status }: { status: LessonStatus }) {
-  if (status === "done") {
-    return (
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[rgba(16,185,129,0.1)] font-instrument text-[10px] leading-[15px] font-bold text-[#0b7a55]">
-        <span aria-hidden="true">✓</span>
-        <span className="sr-only">Completed</span>
-      </span>
-    );
-  }
+function Notes({ courseId, lessonId }: { courseId: string; lessonId: string }) {
+  const notesId = useId();
+  const saved = useLessonNote(courseId, lessonId);
+  const save = useSaveNote(courseId, lessonId);
+  const [text, setText] = useState<string | null>(null);
+  const value = text ?? saved.data?.note ?? "";
+
+  useEffect(() => {
+    if (text === null || text === (saved.data?.note ?? "")) return;
+    const t = setTimeout(() => save.mutate(text), NOTE_SAVE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+
   return (
-    <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-brand-900/9">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-1.5 rounded-[3px]",
-          status === "current" ? "bg-brand-900" : "bg-transparent",
-        )}
+    <section className={cn(panel, "flex flex-col gap-2 p-4 sm:p-6")}>
+      <label
+        htmlFor={notesId}
+        className="text-[18px] leading-[1.2] font-semibold text-ink"
+      >
+        My Notes
+      </label>
+      <textarea
+        id={notesId}
+        value={value}
+        disabled={saved.isLoading}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Add notes for this lesson…"
+        rows={6}
+        className="min-h-[170px] w-full resize-y rounded-[8px] bg-[rgba(95,114,117,0.1)] p-4 text-[14px] leading-[1.5] font-light text-ink outline-none placeholder:text-[#4d5a6d] focus-visible:ring-[3px] focus-visible:ring-brand-400/40"
       />
-      <span className="sr-only">
-        {status === "current" ? "Current lesson" : "Not started"}
-      </span>
-    </span>
+      <p className="text-[12px] text-[#6a6a6a]" aria-live="polite">
+        {save.isPending
+          ? "Saving…"
+          : save.isError
+            ? "Couldn't save your note — it will retry on your next edit."
+            : "Notes are saved to your account."}
+      </p>
+    </section>
   );
 }
 
-/** Lesson player (Figma 11380:12496). No media source exists yet, so play toasts. */
-export function LessonPlayer({
-  slug,
-  lessonId,
-}: {
-  slug: string;
-  lessonId: string;
-}) {
-  const notesId = useId();
-  const course = findCourse(slug)!;
-  const { module: courseModule, lesson } = findLesson(slug, lessonId)!;
-  const view = LESSON_VIEWS[lessonId];
-  const noteKey = progressKey(slug, lessonId);
-  const hydrated = useCoursesHydrated();
-  const note = useCoursesStore((state) => state.notes[noteKey] ?? "");
-  const setNote = useCoursesStore((state) => state.setNote);
-  const status = statusPill[lesson.status];
-  const topic = view?.topic ?? courseModule.title;
+function Quiz({ course, lesson }: { course: MyCourse; lesson: ApiLesson }) {
+  const attempts = useQuizAttempts(course._id);
+  const submit = useSubmitQuiz(course._id, lesson._id);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const mine = (attempts.data ?? []).filter(
+    (a) => String(a.lessonId) === lesson._id,
+  );
+  const passed = mine.some((a) => a.passed);
+  const last = submit.data ?? mine[0];
+  const complete = lesson.quizzes.every((q) => answers[q._id]);
+
+  const onSubmit = async () => {
+    setError(null);
+    try {
+      await submit.mutateAsync(
+        lesson.quizzes.map((q) => ({ quizId: q._id, answer: answers[q._id] })),
+      );
+    } catch (e) {
+      setError(getErrorMessage(e, "Could not submit the quiz."));
+    }
+  };
+
+  return (
+    <section
+      aria-label="Lesson quiz"
+      className={cn(panel, "flex flex-col gap-4 p-4 sm:p-6")}
+    >
+      <div className="flex items-center gap-2">
+        <h2 className="flex-1 text-[18px] font-semibold text-ink">Quiz</h2>
+        {passed && <Pill tone="success">Passed</Pill>}
+      </div>
+      <p className="text-[14px] text-[#6a6a6a]">
+        Score 80% or more to pass. You can retry as often as you need.
+      </p>
+      {lesson.quizzes.map((q, i) => (
+        <fieldset key={q._id} className="flex flex-col gap-2">
+          <legend className="text-[16px] font-medium text-ink">
+            {i + 1}. {q.question}
+          </legend>
+          {q.options.map((o) => (
+            <label key={o} className="flex items-center gap-2 text-[15px]">
+              <input
+                type="radio"
+                name={`quiz-${q._id}`}
+                checked={answers[q._id] === o}
+                onChange={() => setAnswers((a) => ({ ...a, [q._id]: o }))}
+              />
+              {o}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {error && (
+        <p role="alert" className="text-[14px] text-red-600">
+          {error}
+        </p>
+      )}
+      {last && (
+        <p role="status" className="text-[15px]">
+          Last attempt: <strong>{last.score}%</strong> ({last.correctAnswers}/
+          {last.totalQuestions}) —{" "}
+          {last.passed ? "passed" : "not yet passed, try again"}
+        </p>
+      )}
+      <Button
+        variant="brand-outline"
+        className="self-start"
+        disabled={!complete || submit.isPending}
+        onClick={() => void onSubmit()}
+      >
+        {submit.isPending
+          ? "Checking…"
+          : mine.length || submit.data
+            ? "Retake quiz"
+            : "Submit quiz"}
+      </Button>
+    </section>
+  );
+}
+
+function Inner({ course, lessonId }: { course: MyCourse; lessonId: string }) {
+  const complete = useCompleteLesson(course._id);
+  const [error, setError] = useState<string | null>(null);
+  const found = findLesson(course, lessonId);
+  if (!found)
+    return <p className="px-4 py-5 sm:px-6">This lesson doesn’t exist.</p>;
+  const { lesson, module, moduleNumber } = found;
+  const status = lessonStatus(course, lessonId);
+  const pill = statusPill[status];
+  const order = course.modules.flatMap((m) => m.lessons);
+  const next = order[order.findIndex((l) => l._id === lessonId) + 1];
+
+  const onComplete = async () => {
+    setError(null);
+    try {
+      await complete.mutateAsync(lessonId);
+    } catch (e) {
+      setError(getErrorMessage(e, "Could not mark this lesson complete."));
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-6">
       <section
         aria-label="Lesson video"
-        className="relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-[24px] bg-brand-900 px-4 pt-10 pb-6 sm:min-h-[420px] sm:px-10 lg:min-h-[555px]"
+        className="flex min-h-[240px] flex-col items-center justify-center overflow-hidden rounded-[24px] bg-brand-900"
       >
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <button
-            type="button"
-            onClick={() => notifyComingSoon("Video playback")}
-            aria-label={`Play ${lesson.title}`}
-            className="cursor-pointer rounded-full transition-transform outline-none hover:scale-105 focus-visible:ring-4 focus-visible:ring-mist/60 motion-reduce:transition-none"
-          >
-            <Image
-              src={ICONS.playCircle}
-              width={109}
-              height={109}
-              alt=""
-              className="size-20 sm:size-[109px]"
-            />
-          </button>
-          <div className="flex max-w-[336px] flex-col gap-1 leading-[1.2]">
+        {lesson.video ? (
+          <video
+            key={lesson.video}
+            controls
+            preload="metadata"
+            poster={lesson.thumbnail}
+            src={lesson.video}
+            className="max-h-[555px] w-full"
+          />
+        ) : (
+          <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
             <h1 className="text-[20px] font-semibold text-mist-50 sm:text-[24px]">
-              {lesson.title}
+              {lesson.name}
             </h1>
             <p className="text-[16px] font-light text-[#afb2b1]">
-              {topic} · {lesson.duration}
+              No video for this lesson — read the notes below.
             </p>
           </div>
-        </div>
-
-        {view ? (
-          <div className="mt-8 flex flex-col gap-2">
-            <ProgressBar
-              value={view.watched}
-              label="Playback position"
-              valueText={`${view.elapsed} of ${view.duration}`}
-              trackClassName="bg-[#828282]"
-              fillClassName="bg-mist"
-            />
-            <div className="flex items-center justify-between text-[14px] leading-[1.2] text-brand-300">
-              <span>{view.elapsed}</span>
-              <span>{view.duration}</span>
-            </div>
-          </div>
-        ) : null}
+        )}
       </section>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_445px]">
@@ -123,72 +205,104 @@ export function LessonPlayer({
           <section className={cn(panel, "flex items-start gap-6 p-4 sm:p-6")}>
             <div className="flex min-w-0 flex-1 flex-col gap-2 leading-[1.2]">
               <p className="text-[14px] font-light text-[#4d5a6d] uppercase">
-                {topic}
+                {module.name}
               </p>
               <h2 className="text-[18px] font-semibold text-ink">
-                {lesson.title}
+                {lesson.name}
               </h2>
               <p className="text-[14px] font-light text-[#4d5a6d]">
-                Instructor: {course.instructor} · {lesson.duration}
+                {course.instructor ? `Instructor: ${course.instructor} · ` : ""}
+                {lesson.durationMinutes} min
               </p>
+              {lesson.description && (
+                <p className="pt-2 text-[15px] leading-[1.5] whitespace-pre-line text-[#4d5a6d]">
+                  {lesson.description}
+                </p>
+              )}
             </div>
-            <Pill tone={status.tone}>{status.label}</Pill>
+            <Pill tone={pill.tone}>{pill.label}</Pill>
           </section>
 
-          <section className={cn(panel, "flex flex-col gap-2 p-4 sm:p-6")}>
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor={notesId}
-                className="flex-1 text-[18px] leading-[1.2] font-semibold text-ink"
+          {lesson.quizzes.length > 0 && (
+            <Quiz course={course} lesson={lesson} />
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            {status !== "done" && (
+              <Button
+                variant="brand"
+                disabled={complete.isPending}
+                onClick={() => void onComplete()}
               >
-                My Notes
-              </label>
-              <Pill tone={status.tone}>{status.label}</Pill>
-            </div>
-            <textarea
-              id={notesId}
-              value={hydrated ? note : ""}
-              disabled={!hydrated}
-              onChange={(event) => setNote(noteKey, event.target.value)}
-              placeholder="Add notes for this lesson…"
-              rows={6}
-              className="min-h-[170px] w-full resize-y rounded-[8px] bg-[rgba(95,114,117,0.1)] p-4 text-[14px] leading-[1.5] font-light text-ink outline-none placeholder:text-[#4d5a6d] focus-visible:ring-[3px] focus-visible:ring-brand-400/40"
-            />
-            <p className="text-[12px] leading-[1.2] text-[#6a6a6a]">
-              Notes are saved on this device.
+                {complete.isPending ? "Saving…" : "Mark lesson complete"}
+              </Button>
+            )}
+            {status === "done" && next && (
+              <Button asChild variant="brand">
+                <Link href={lessonHref(course._id, next._id)}>Next lesson</Link>
+              </Button>
+            )}
+            {status === "done" && !next && (
+              <Button asChild variant="brand">
+                <Link href={courseHref(course._id)}>Back to course</Link>
+              </Button>
+            )}
+            {lesson.assignmentTitle && (
+              <Button asChild variant="brand-outline">
+                <Link href={assignmentHref(course._id, lessonId)}>
+                  Go to assignment
+                </Link>
+              </Button>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="text-[14px] text-red-600">
+              {error}
             </p>
-          </section>
+          )}
+
+          <Notes courseId={course._id} lessonId={lessonId} />
         </div>
 
         <nav
-          aria-label={`${courseModule.title} lessons`}
+          aria-label={`${module.name} lessons`}
           className={cn(panel, "flex flex-col gap-[19px] p-4")}
         >
           <div className="flex flex-col gap-[6px] text-[14px] leading-[1.2]">
             <h2 className="font-medium text-ink">
-              Module {courseModule.number}: {courseModule.title}
+              Module {moduleNumber}: {module.name}
             </h2>
             <p className="font-light text-[#6a6a6a]">
-              {courseModule.lessonsDone} of {courseModule.lessonsTotal} lessons
-              complete
+              {
+                module.lessons.filter(
+                  (l) => lessonStatus(course, l._id) === "done",
+                ).length
+              }{" "}
+              of {module.lessons.length} lessons complete
             </p>
           </div>
           <ol className="flex flex-col py-2">
-            {courseModule.lessons.map((item, index) => {
-              const active = item.id === lessonId;
+            {module.lessons.map((item, index) => {
+              const active = item._id === lessonId;
+              const s = lessonStatus(course, item._id);
               return (
-                <li key={item.id}>
+                <li key={item._id}>
                   <Link
-                    href={lessonHref(slug, item.id)}
+                    href={lessonHref(course._id, item._id)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex items-start gap-2 rounded-[4px] py-3 outline-none hover:bg-mist focus-visible:ring-[3px] focus-visible:ring-brand-400/40",
                       index === 0 && "pt-0",
-                      index < courseModule.lessons.length - 1 &&
+                      index < module.lessons.length - 1 &&
                         "border-b-[0.5px] border-[rgba(100,116,139,0.51)]",
                     )}
                   >
-                    <LessonMarker status={item.status} />
+                    <span
+                      aria-hidden="true"
+                      className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-brand-900/9 text-[10px] font-bold text-[#0b7a55]"
+                    >
+                      {s === "done" ? "✓" : s === "current" ? "•" : ""}
+                    </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-[9px] text-[14px] leading-[1.2]">
                       <span
                         className={cn(
@@ -196,10 +310,15 @@ export function LessonPlayer({
                           active && "underline underline-offset-4",
                         )}
                       >
-                        {item.title}
+                        {item.name}
                       </span>
                       <span className="font-light text-[#6a6a6a]">
-                        {item.duration}
+                        {item.durationMinutes} min ·{" "}
+                        {s === "done"
+                          ? "Completed"
+                          : s === "current"
+                            ? "Current"
+                            : "Not started"}
                       </span>
                     </span>
                   </Link>
@@ -210,5 +329,19 @@ export function LessonPlayer({
         </nav>
       </div>
     </div>
+  );
+}
+
+export function LessonPlayer({
+  courseId,
+  lessonId,
+}: {
+  courseId: string;
+  lessonId: string;
+}) {
+  return (
+    <CourseGate courseId={courseId}>
+      {(course) => <Inner course={course} lessonId={lessonId} />}
+    </CourseGate>
   );
 }

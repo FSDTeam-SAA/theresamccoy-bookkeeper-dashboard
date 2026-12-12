@@ -1,8 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { COMING_SOON } from "../constants";
 
 /* ---------- status pills ---------- */
 
@@ -131,11 +129,6 @@ export function ProgressBar({
     </div>
   );
 }
-
-/* ---------- placeholders for actions without a backend ---------- */
-
-export const notifyComingSoon = (feature: string) =>
-  toast.info(`${feature} is coming soon`, { description: COMING_SOON });
 
 /** Shared card surface used across the course screens. */
 export const cardSurface = "rounded-[12px] bg-white";
