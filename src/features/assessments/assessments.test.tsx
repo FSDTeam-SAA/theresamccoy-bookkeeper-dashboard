@@ -1,112 +1,293 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { toast } from "sonner";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import * as http from "@/lib/http";
+import { answersToDraft, draftToAnswers, qKey, sKey, tKey } from "./answers";
+import { AssessmentPage } from "./components/assessment-page";
 import { AssessmentsHub } from "./components/assessments-hub";
-import { AssessmentForm } from "./components/assessment-form";
-import { CORE_ASSESSMENT, CORE_ASSESSMENT_SLUG } from "./constants";
-import { useAssessmentsStore } from "./store";
-import { answerableQuestions, questionCount, questionFieldIds } from "./utils";
+import type { AssessmentForm, FormSummary } from "./types";
 
-const push = jest.fn();
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock("next-auth/react", () => ({
+  useSession: () => ({ status: "authenticated", data: { user: {} } }),
+}));
+jest.mock("@/features/account/api", () => ({
+  useCurrentUser: () => ({ data: { firstName: "Ada", lastName: "L" } }),
+}));
+jest.mock("@/lib/http", () => ({
+  ...jest.requireActual("@/lib/http"),
+  getData: jest.fn(),
+  sendData: jest.fn(),
+}));
+const getData = jest.mocked(http.getData);
+const sendData = jest.mocked(http.sendData);
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  localStorage.clear();
-  useAssessmentsStore.setState({ completed: {}, drafts: {} });
-});
+const form: AssessmentForm = {
+  _id: "f1",
+  title: "Core Bookkeeping",
+  description: "Basics",
+  version: 1,
+  durationMinutes: 45,
+  sections: [
+    {
+      _id: "s1",
+      sectionNumber: 1,
+      title: "Section A",
+      description: "",
+      questions: [
+        {
+          _id: "q1",
+          number: "1A",
+          title: "Define accrual",
+          description: "",
+          type: "textarea",
+          required: true,
+          placeholder: "",
+          options: [],
+          subQuestions: [],
+          columns: [],
+          rows: [],
+        },
+        {
+          _id: "q2",
+          number: "1B",
+          title: "Pick a method",
+          description: "",
+          type: "checkbox",
+          required: false,
+          placeholder: "",
+          options: [
+            { label: "Cash", value: "cash" },
+            { label: "Accrual", value: "accrual" },
+          ],
+          subQuestions: [],
+          columns: [],
+          rows: [],
+        },
+        {
+          _id: "q3",
+          number: "2A",
+          title: "Parts",
+          description: "",
+          type: "sub_question",
+          required: false,
+          placeholder: "",
+          options: [],
+          columns: [],
+          rows: [],
+          subQuestions: [
+            {
+              _id: "sub1",
+              label: "a",
+              question: "Debit total",
+              type: "number",
+              required: false,
+              options: [],
+            },
+          ],
+        },
+        {
+          _id: "q4",
+          number: "3A",
+          title: "Ledger",
+          description: "",
+          type: "table",
+          required: false,
+          placeholder: "",
+          options: [],
+          subQuestions: [],
+          columns: [
+            {
+              key: "acct",
+              label: "Account",
+              inputType: "readonly",
+              required: false,
+              options: [],
+            },
+            {
+              key: "amt",
+              label: "Amount",
+              inputType: "currency",
+              required: false,
+              options: [],
+            },
+          ],
+          rows: [
+            {
+              _id: "r1",
+              label: "Row 1",
+              cells: [{ key: "acct", value: "Cash" }],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
 
-const card = (title: string) => screen.getByRole("listitem", { name: title });
+describe("answer mapping", () => {
+  const draft = {
+    [qKey("q1")]: "Revenue when earned",
+    [qKey("q2")]: ["cash"],
+    [sKey("q3", "sub1")]: "120",
+    [tKey("q4", "r1", "amt")]: "50.5",
+  };
 
-function answerEveryQuestion() {
-  for (const question of CORE_ASSESSMENT.sections.flatMap((section) => section.questions)) {
-    const [first] = questionFieldIds(question);
-    if (first) useAssessmentsStore.getState().setAnswer(CORE_ASSESSMENT_SLUG, first, "x");
-  }
-}
-
-test("hub shows the core assessment as available and the others locked", () => {
-  render(<AssessmentsHub />);
-
-  const core = card("Core Bookkeeping Fundamentals");
-  expect(within(core).getByText("Available")).toBeInTheDocument();
-  expect(within(core).getByText("Duration: 45 min")).toBeInTheDocument();
-  expect(within(core).getByRole("link", { name: "Start Assessment" })).toHaveAttribute(
-    "href",
-    "/dashboard/application/assessments/core-bookkeeping-fundamentals",
-  );
-
-  for (const title of ["Software Proficiency: QuickBooks & Xero", "Advanced Reconciliation"]) {
-    expect(within(card(title)).getByText("Locked")).toBeInTheDocument();
-    expect(within(card(title)).queryByRole("link")).not.toBeInTheDocument();
-  }
-});
-
-test("completing the core assessment unlocks software proficiency on the hub", () => {
-  render(<AssessmentsHub />);
-  act(() => useAssessmentsStore.getState().markCompleted(CORE_ASSESSMENT_SLUG));
-
-  const core = card("Core Bookkeeping Fundamentals");
-  expect(within(core).getByText("Completed")).toBeInTheDocument();
-  expect(within(core).getByRole("link", { name: "Retake Assessment" })).toBeInTheDocument();
-  expect(
-    within(card("Software Proficiency: QuickBooks & Xero")).getByRole("link", {
-      name: "Start Assessment",
-    }),
-  ).toHaveAttribute("href", "/dashboard/application/assessments/software-proficiency");
-  expect(within(card("Advanced Reconciliation")).getByText("Locked")).toBeInTheDocument();
-});
-
-test("renders every Figma question and autosaves answers as drafts", () => {
-  render(<AssessmentForm slug={CORE_ASSESSMENT_SLUG} content={CORE_ASSESSMENT} />);
-
-  expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(
-    questionCount(CORE_ASSESSMENT),
-  );
-  expect(screen.getByText("Question 9CD")).toBeInTheDocument();
-
-  fireEvent.change(screen.getByLabelText("(a) Sales tax owed at a rate of 6.5%:"), {
-    target: { value: "$3,168.75" },
+  it("builds the API payload for every question type", () => {
+    expect(draftToAnswers(form, draft)).toEqual([
+      { questionId: "q1", value: "Revenue when earned" },
+      { questionId: "q2", value: ["cash"] },
+      { questionId: "q3", subAnswers: [{ subQuestionId: "sub1", value: 120 }] },
+      {
+        questionId: "q4",
+        tableAnswers: [
+          { rowId: "r1", cells: [{ columnKey: "amt", value: 50.5 }] },
+        ],
+      },
+    ]);
   });
-  fireEvent.change(screen.getByLabelText("Accounts Receivable — Account type (fill in)"), {
-    target: { value: "Asset" },
-  });
-  fireEvent.click(screen.getByRole("radio", { name: "L = E + A" }));
 
-  expect(useAssessmentsStore.getState().drafts[CORE_ASSESSMENT_SLUG]).toMatchObject({
-    "q1a.a": "$3,168.75",
-    "q3a.accounts.row-1.type": "Asset",
-    "q9cd.choice": "L = E + A",
+  it("round-trips a saved submission back into the draft", () => {
+    const back = answersToDraft(draftToAnswers(form, draft));
+    expect(back).toEqual({
+      ...draft,
+      [sKey("q3", "sub1")]: "120",
+      [tKey("q4", "r1", "amt")]: "50.5",
+    });
   });
-  expect(screen.getByRole("radio", { name: "L = E + A" })).toBeChecked();
+
+  it("omits blank answers", () => {
+    expect(draftToAnswers(form, { [qKey("q1")]: "  " })).toEqual([]);
+  });
 });
 
-test("asks for confirmation when questions are unanswered before submitting", async () => {
-  render(<AssessmentForm slug={CORE_ASSESSMENT_SLUG} content={CORE_ASSESSMENT} />);
-
-  fireEvent.click(screen.getByRole("button", { name: "Submit Assessment" }));
-  const dialog = await screen.findByRole("dialog");
-  const answerable = answerableQuestions(CORE_ASSESSMENT).length;
-  expect(dialog).toHaveTextContent(`${answerable} of ${answerable} questions`);
-
-  fireEvent.click(within(dialog).getByRole("button", { name: "Submit Anyway" }));
-  await waitFor(() =>
-    expect(push).toHaveBeenCalledWith("/dashboard/application/submissions"),
+const wrap = (ui: React.ReactElement) =>
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      {ui}
+    </QueryClientProvider>,
   );
+
+beforeEach(() => jest.clearAllMocks());
+
+describe("AssessmentsHub", () => {
+  it("shows status, and explains a locked assessment", async () => {
+    const forms: FormSummary[] = [
+      {
+        _id: "f1",
+        title: "Core",
+        description: "d",
+        durationMinutes: 45,
+        locked: false,
+        assessmentStatus: "approved",
+        submissionId: "s",
+        score: 80,
+      },
+      {
+        _id: "f2",
+        title: "Advanced",
+        description: "d",
+        durationMinutes: 30,
+        prerequisiteFormId: "f1",
+        locked: true,
+        assessmentStatus: "locked",
+        submissionId: null,
+        score: null,
+      },
+    ];
+    getData.mockResolvedValue(forms);
+    wrap(<AssessmentsHub />);
+    expect(await screen.findByText("Approved")).toBeInTheDocument();
+    expect(screen.getByText(/to unlock this one/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
 });
 
-test("submitting a complete assessment marks it completed and goes to submissions", async () => {
-  answerEveryQuestion();
-  render(<AssessmentForm slug={CORE_ASSESSMENT_SLUG} content={CORE_ASSESSMENT} />);
+describe("AssessmentPage", () => {
+  it("autosaves, then submits and shows the AI score", async () => {
+    getData.mockImplementation(
+      async (url: string) => (url.includes("/form/") ? form : null) as never,
+    );
+    sendData.mockImplementation(async (method: string, url: string) => {
+      if (url === "/applications/save")
+        return { _id: "sub1", status: "draft", answers: [] } as never;
+      return {
+        _id: "sub1",
+        status: "submitted",
+        score: 82,
+        answers: [],
+        calculationResult: {
+          skills_assessment_highlights: ["Strong reconciliations"],
+        },
+      } as never;
+    });
+    wrap(<AssessmentPage formId="f1" />);
+    const box = await screen.findByLabelText("Define accrual");
+    fireEvent.change(box, { target: { value: "Recognised when earned" } });
+    await waitFor(
+      () =>
+        expect(sendData).toHaveBeenCalledWith(
+          "post",
+          "/applications/save",
+          expect.objectContaining({ formId: "f1", candidateName: "Ada L" }),
+        ),
+      { timeout: 4000 },
+    );
 
-  fireEvent.click(screen.getByRole("button", { name: "Submit Assessment" }));
+    fireEvent.click(screen.getByRole("button", { name: /submit assessment/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /submit anyway/i }),
+    );
+    expect(await screen.findByText(/Your score/)).toHaveTextContent("82");
+    expect(screen.getByText("Strong reconciliations")).toBeInTheDocument();
+    expect(sendData).toHaveBeenCalledWith(
+      "patch",
+      "/applications/sub1/submit",
+      undefined,
+      expect.objectContaining({ timeout: 90000 }),
+    );
+  });
 
-  await waitFor(() =>
-    expect(push).toHaveBeenCalledWith("/dashboard/application/submissions"),
-  );
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(toast.success).toHaveBeenCalled();
-  const state = useAssessmentsStore.getState();
-  expect(state.completed[CORE_ASSESSMENT_SLUG]).toEqual(expect.any(String));
-  expect(state.drafts[CORE_ASSESSMENT_SLUG]).toBeUndefined();
+  it("keeps answers and explains when scoring is unavailable", async () => {
+    getData.mockImplementation(
+      async (url: string) => (url.includes("/form/") ? form : null) as never,
+    );
+    sendData.mockImplementation(async (_m: string, url: string) => {
+      if (url === "/applications/save")
+        return { _id: "sub1", status: "draft", answers: [] } as never;
+      throw Object.assign(new Error("bad gateway"), {
+        isAxiosError: true,
+        response: { status: 502, data: {} },
+      });
+    });
+    wrap(<AssessmentPage formId="f1" />);
+    fireEvent.change(await screen.findByLabelText("Define accrual"), {
+      target: { value: "x" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /submit assessment/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /submit anyway/i }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /temporarily unavailable/,
+    );
+    expect(screen.getByLabelText("Define accrual")).toHaveValue("x");
+  });
+
+  it("shows a locked notice on 403", async () => {
+    getData.mockImplementation(async (url: string) => {
+      if (url.includes("/form/"))
+        throw Object.assign(new Error("forbidden"), {
+          isAxiosError: true,
+          response: { status: 403, data: {} },
+        });
+      return null as never;
+    });
+    wrap(<AssessmentPage formId="f2" />);
+    expect(
+      await screen.findByText("This assessment is locked"),
+    ).toBeInTheDocument();
+  });
 });

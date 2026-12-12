@@ -3,7 +3,9 @@ import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { ApplicationForm } from "@/features/applications/components/application-form";
 import { COURSE_ROUTE } from "@/features/applications/constants";
 
-export const metadata: Metadata = { title: "Apply as a Bookkeeper | Bookkeeper Dashboard" };
+export const metadata: Metadata = {
+  title: "Apply as a Bookkeeper | Bookkeeper Dashboard",
+};
 
 export default function NewApplicationPage() {
   return (

@@ -96,7 +96,7 @@ and keep state in browser localStorage**; they are replaced in the order below.
 | Application status + quick apply form                 | `/dashboard/application/submissions`, `…/new`   | **Live** | `GET /bookkeeper/profile/me`, `PATCH /bookkeeper/profile/me` (multipart), `POST …/application/submit`                                                                    |
 | Documents vault (upload, versions, download, delete)   | `/dashboard/documents`                          | **Live** | `GET/POST /documents`, `POST /documents/:id/versions`, `GET /documents/:id/download` (blob), `DELETE /documents/:id`. Needs S3 configured to upload. |
 | Profile, documents and AI CV                          | `/dashboard/profile`, `/dashboard/profile/edit` | **Live** | `GET/PATCH /bookkeeper/profile/me`, `POST …/cv/generate`, `POST …/cv/refine`                                                                                             |
-| Skills assessment                                     | `/dashboard/application/assessments/[slug]`     | Mock     | `GET /applications/forms`, `POST /applications/save`, `PATCH /applications/:id/submit`                                                                                   |
+| Skills assessment (hub + form runner)                 | `/dashboard/application`, `…/assessments/[formId]` | **Live** | `GET /applications/forms/published`, `GET /applications/form/:id`, `GET /applications/my/:id`, `POST /applications/save` (autosave), `PATCH /applications/:id/submit` (AI score) |
 | Courses, lessons, quizzes, assignments                | `/dashboard/courses/…`                          | Mock     | `/course/*`                                                                                                                                                              |
 | Certificates                                          | `/dashboard/certificates`                       | Mock     | `GET /certificate`                                                                                                                                                       |
 | Interview requests, contracts, meetings               | `/dashboard/requests/…`                         | Mock     | `/request/*`, `/engagement/*`, `/meeting-schedule/*`                                                                                                                     |
@@ -122,7 +122,12 @@ The full endpoint reference is the backend's `FRONTEND_INTEGRATION_GUIDE.md`.
   configured on the API (`AWS_BUCKET_NAME` …), otherwise the API returns
   "AWS S3 is not configured".
 - The assessment step's "I have completed the assessment" box is still a
-  self-declaration until the assessments screen is connected.
+  self-declaration; the real assessments live under Application.
+- Assessments are rendered from the admin-built form (text, textarea, number,
+  select, radio, checkbox, sub-questions, tables). The suggested duration is
+  informational: the API does not enforce a timer or record integrity events yet.
+  A submitted assessment cannot be retaken; the next one unlocks once an admin
+  approves it.
 - **Documents are PDF only.** The API rejects Word files, so resumes, cover letters,
   certificates and portfolio files are limited to PDF.
 

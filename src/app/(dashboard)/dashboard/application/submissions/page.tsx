@@ -3,7 +3,9 @@ import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { ApplicationsOverview } from "@/features/applications/components/applications-overview";
 import { COURSE_ROUTE } from "@/features/applications/constants";
 
-export const metadata: Metadata = { title: "Applications | Bookkeeper Dashboard" };
+export const metadata: Metadata = {
+  title: "Applications | Bookkeeper Dashboard",
+};
 
 export default function ApplicationSubmissionsPage() {
   return (
