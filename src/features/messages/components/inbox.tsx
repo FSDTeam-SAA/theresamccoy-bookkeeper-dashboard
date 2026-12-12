@@ -3,7 +3,6 @@
 import {
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -12,59 +11,61 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { differenceInSeconds, formatDistanceToNowStrict } from "date-fns";
-import { toast } from "sonner";
 import { MaskIcon } from "@/components/layout/mask-icon";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Textarea } from "@/components/ui/textarea";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import {
+  useConversations,
+  useMarkRead,
+  useSendMessage,
+  useThread,
+} from "../api";
+import {
   COMPOSER_PLACEHOLDER,
-  CONVERSATIONS,
-  DEFAULT_CONVERSATION_ID,
   ICONS,
+  MAX_LENGTH,
   MESSAGES_HREF,
+  SUPPORT_AVATAR,
+  SUPPORT_ID,
   conversationHref,
-  findConversation,
 } from "../constants";
-import { useMessagesHydrated } from "../hooks/use-messages-hydrated";
-import { useMessagesStore } from "../store";
 import type { Conversation, Message } from "../types";
 
-const EMPTY: Message[] = [];
-const MAX_LENGTH = 2000;
 const LG_QUERY = "(min-width: 1024px)";
 
-function timeLabel(message: Message) {
-  if (message.time) return message.time;
-  if (!message.sentAt) return "";
-  const sentAt = new Date(message.sentAt);
-  return differenceInSeconds(new Date(), sentAt) < 60
+const timeLabel = (at: string) =>
+  differenceInSeconds(new Date(), new Date(at)) < 60
     ? "Just now"
-    : formatDistanceToNowStrict(sentAt, { addSuffix: true });
-}
+    : formatDistanceToNowStrict(new Date(at), { addSuffix: true });
 
-/** Seeded messages plus anything sent from this browser, and unread state. */
-function useThread(conversation: Conversation) {
-  const hydrated = useMessagesHydrated();
-  const sent = useMessagesStore(
-    (state) => state.sent[conversation.id] ?? EMPTY,
+function Avatar({
+  conversation,
+  size,
+}: {
+  conversation: Conversation;
+  size: number;
+}) {
+  return conversation.kind === "support" ? (
+    <Image
+      src={SUPPORT_AVATAR}
+      width={size}
+      height={size}
+      alt=""
+      className="shrink-0 rounded-full object-cover"
+      style={{ width: size, height: size }}
+    />
+  ) : (
+    <UserAvatar
+      name={conversation.name}
+      src={conversation.picture}
+      size={size}
+    />
   );
-  const readAt = useMessagesStore((state) => state.readAt[conversation.id]);
-
-  const messages = useMemo(
-    () =>
-      hydrated ? [...conversation.messages, ...sent] : conversation.messages,
-    [conversation.messages, hydrated, sent],
-  );
-  return {
-    hydrated,
-    messages,
-    lastMessage: messages[messages.length - 1],
-    unread: conversation.unread && !(hydrated && readAt),
-  };
 }
 
 /* ---------- conversation list ---------- */
-
 function ConversationRow({
   conversation,
   active,
@@ -72,9 +73,8 @@ function ConversationRow({
   conversation: Conversation;
   active: boolean;
 }) {
-  const { lastMessage, unread } = useThread(conversation);
   const metaColor = active ? "text-[#536467]" : "text-muted-text";
-
+  const unread = conversation.unread > 0;
   return (
     <li>
       <Link
@@ -87,13 +87,7 @@ function ConversationRow({
             : "border-transparent hover:bg-brand-50/60",
         )}
       >
-        <Image
-          src={conversation.avatar}
-          width={60}
-          height={60}
-          alt=""
-          className="size-[60px] shrink-0 rounded-full object-cover"
-        />
+        <Avatar conversation={conversation} size={60} />
         <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[1.2]">
           <span className="flex flex-col gap-[2px]">
             <span className="flex items-center justify-between gap-2">
@@ -103,7 +97,7 @@ function ConversationRow({
               <span
                 className={cn("shrink-0 text-[12px] font-light", metaColor)}
               >
-                {lastMessage ? timeLabel(lastMessage) : null}
+                {conversation.last ? timeLabel(conversation.last.at) : null}
               </span>
             </span>
             <span className={cn("truncate text-[12px] font-light", metaColor)}>
@@ -118,8 +112,9 @@ function ConversationRow({
                 : cn("font-light", metaColor),
             )}
           >
-            {lastMessage?.author === "me" ? "You: " : null}
-            {lastMessage?.text}
+            {conversation.last
+              ? `${conversation.last.mine ? "You: " : ""}${conversation.last.text}`
+              : "No messages yet"}
           </span>
         </span>
         {unread ? (
@@ -128,7 +123,7 @@ function ConversationRow({
               aria-hidden="true"
               className="size-2 rounded-full bg-brand-900"
             />
-            <span className="sr-only">Unread</span>
+            <span className="sr-only">{conversation.unread} unread</span>
           </span>
         ) : null}
       </Link>
@@ -136,20 +131,27 @@ function ConversationRow({
   );
 }
 
-function ConversationList({ activeId }: { activeId?: string }) {
+function ConversationList({
+  conversations,
+  loading,
+  error,
+  activeId,
+}: {
+  conversations: Conversation[];
+  loading: boolean;
+  error: unknown;
+  activeId: string;
+}) {
   const searchId = useId();
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
-  const visible = CONVERSATIONS.filter(
-    (conversation) =>
+  const visible = conversations.filter(
+    (c) =>
       !needle ||
-      [
-        conversation.name,
-        conversation.subtitle,
-        ...conversation.messages.map((m) => m.text),
-      ].some((field) => field.toLowerCase().includes(needle)),
+      [c.name, c.subtitle, c.last?.text ?? ""].some((f) =>
+        f.toLowerCase().includes(needle),
+      ),
   );
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b border-[#e6ebea] px-5 pt-5 pb-[21px]">
@@ -165,22 +167,30 @@ function ConversationList({ activeId }: { activeId?: string }) {
           id={searchId}
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Search conversations"
-          className="h-10 w-full rounded-full border border-[#c3c3c3] bg-white px-4 text-[14px] leading-[1.2] font-light text-ink outline-none placeholder:text-[#4d4d4d] focus-visible:border-brand-400 focus-visible:ring-[3px] focus-visible:ring-brand-400/40"
+          className="h-10 w-full rounded-full border border-[#c3c3c3] bg-white px-4 text-[14px] font-light text-ink outline-none placeholder:text-[#4d4d4d] focus-visible:border-brand-400 focus-visible:ring-[3px] focus-visible:ring-brand-400/40"
         />
       </div>
       <nav
         aria-label="Conversations"
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        {visible.length ? (
+        {loading ? (
+          <p className="px-5 py-6 text-[14px] text-muted-text">
+            Loading conversations…
+          </p>
+        ) : error ? (
+          <p role="alert" className="px-5 py-6 text-[14px] text-red-600">
+            {getErrorMessage(error, "We couldn't load your messages.")}
+          </p>
+        ) : visible.length ? (
           <ul>
-            {visible.map((conversation) => (
+            {visible.map((c) => (
               <ConversationRow
-                key={conversation.id}
-                conversation={conversation}
-                active={conversation.id === activeId}
+                key={c.id}
+                conversation={c}
+                active={c.id === activeId}
               />
             ))}
           </ul>
@@ -189,6 +199,12 @@ function ConversationList({ activeId }: { activeId?: string }) {
             No conversations match “{query.trim()}”.
           </p>
         )}
+        {!loading && !error && conversations.length === 1 && !needle ? (
+          <p className="px-5 py-4 text-[13px] text-muted-text">
+            Project chats unlock when a business pays and the engagement goes
+            active.
+          </p>
+        ) : null}
       </nav>
     </div>
   );
@@ -198,14 +214,12 @@ function ConversationList({ activeId }: { activeId?: string }) {
 
 function MessageBubble({
   message,
-  avatar,
+  conversation,
 }: {
   message: Message;
-  avatar: string;
+  conversation: Conversation;
 }) {
-  const mine = message.author === "me";
-  const time = timeLabel(message);
-
+  const mine = message.mine;
   return (
     <li
       className={cn(
@@ -214,13 +228,9 @@ function MessageBubble({
       )}
     >
       {mine ? null : (
-        <Image
-          src={avatar}
-          width={30}
-          height={30}
-          alt=""
-          className="mb-[18px] size-[30px] shrink-0 rounded-full object-cover"
-        />
+        <span className="mb-[18px]">
+          <Avatar conversation={conversation} size={30} />
+        </span>
       )}
       <div
         className={cn(
@@ -239,16 +249,14 @@ function MessageBubble({
           <span className="sr-only">{mine ? "You: " : null}</span>
           {message.text}
         </p>
-        {time ? (
-          <p
-            className={cn(
-              "text-[12px] leading-[1.2] font-light text-muted-text",
-              mine && "text-right",
-            )}
-          >
-            {time}
-          </p>
-        ) : null}
+        <p
+          className={cn(
+            "text-[12px] leading-[1.2] font-light text-muted-text",
+            mine && "text-right",
+          )}
+        >
+          {timeLabel(message.at)}
+        </p>
       </div>
     </li>
   );
@@ -257,16 +265,24 @@ function MessageBubble({
 function Composer({ conversation }: { conversation: Conversation }) {
   const inputId = useId();
   const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const sendMessage = useMessagesStore((state) => state.sendMessage);
+  const send = useSendMessage(conversation.id);
   const text = draft.trim();
 
-  const submit = (event?: FormEvent) => {
+  const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!text) return;
-    sendMessage(conversation.id, text);
-    setDraft("");
-    inputRef.current?.focus();
+    if (!text || send.isPending) return;
+    setError(null);
+    try {
+      await send.mutateAsync(text);
+      setDraft("");
+      inputRef.current?.focus();
+    } catch (e) {
+      setError(
+        getErrorMessage(e, "Your message wasn't sent. Please try again."),
+      );
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -276,49 +292,48 @@ function Composer({ conversation }: { conversation: Conversation }) {
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      submit();
+      void submit();
     }
   };
 
   return (
     <form
       onSubmit={submit}
-      className="flex shrink-0 items-center gap-[10px] border-t border-[#d5e4e3] bg-white px-4 pt-[17px] pb-4 sm:px-6"
+      className="flex shrink-0 flex-col gap-2 border-t border-[#d5e4e3] bg-white px-4 pt-[17px] pb-4 sm:px-6"
     >
-      <button
-        type="button"
-        aria-label="Attach a file"
-        onClick={() => toast.info("Attachments are coming soon")}
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-text outline-none hover:bg-mist focus-visible:ring-[3px] focus-visible:ring-brand-400/40 lg:size-8"
-      >
-        <Image src={ICONS.attach} width={16} height={16} alt="" />
-      </button>
-      <label htmlFor={inputId} className="sr-only">
-        Message {conversation.name}
-      </label>
-      <Textarea
-        id={inputId}
-        ref={inputRef}
-        rows={1}
-        value={draft}
-        maxLength={MAX_LENGTH}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={COMPOSER_PLACEHOLDER}
-        aria-describedby={`${inputId}-hint`}
-        className="max-h-40 min-h-0 flex-1 resize-none rounded-[32px] border-[#c3c3c3] bg-white p-4 font-onest text-[16px] leading-[1.2] font-light text-ink shadow-none placeholder:text-[#4d4d4d] focus-visible:border-brand-400 focus-visible:ring-brand-400/40 md:text-[16px]"
-      />
-      <span id={`${inputId}-hint`} className="sr-only">
-        Press Enter to send, Shift plus Enter for a new line.
-      </span>
-      <button
-        type="submit"
-        aria-label="Send message"
-        disabled={!text}
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-900 outline-none hover:bg-brand-800 focus-visible:ring-[3px] focus-visible:ring-brand-400/40 disabled:cursor-not-allowed disabled:opacity-60 lg:size-[38px]"
-      >
-        <Image src={ICONS.send} width={20} height={20} alt="" />
-      </button>
+      {error && (
+        <p role="alert" className="text-[13px] text-red-600">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center gap-[10px]">
+        <label htmlFor={inputId} className="sr-only">
+          Message {conversation.name}
+        </label>
+        <Textarea
+          id={inputId}
+          ref={inputRef}
+          rows={1}
+          value={draft}
+          maxLength={MAX_LENGTH}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={COMPOSER_PLACEHOLDER}
+          aria-describedby={`${inputId}-hint`}
+          className="max-h-40 min-h-0 flex-1 resize-none rounded-[32px] border-[#c3c3c3] bg-white p-4 font-onest text-[16px] leading-[1.2] font-light text-ink shadow-none placeholder:text-[#4d4d4d] focus-visible:border-brand-400 focus-visible:ring-brand-400/40 md:text-[16px]"
+        />
+        <span id={`${inputId}-hint`} className="sr-only">
+          Press Enter to send, Shift plus Enter for a new line.
+        </span>
+        <button
+          type="submit"
+          aria-label="Send message"
+          disabled={!text || send.isPending}
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-900 outline-none hover:bg-brand-800 focus-visible:ring-[3px] focus-visible:ring-brand-400/40 disabled:cursor-not-allowed disabled:opacity-60 lg:size-[38px]"
+        >
+          <Image src={ICONS.send} width={20} height={20} alt="" />
+        </button>
+      </div>
     </form>
   );
 }
@@ -330,18 +345,20 @@ function Thread({
   conversation: Conversation;
   isDefaultView: boolean;
 }) {
-  const { hydrated, messages } = useThread(conversation);
-  const markRead = useMessagesStore((state) => state.markRead);
+  const { query, messages, newestUnreadId } = useThread(conversation.id);
+  const markRead = useMarkRead(conversation.id);
   const endRef = useRef<HTMLLIElement>(null);
   const titleId = useId();
+  const lastRead = useRef<string | null>(null);
 
-  // Clear the unread dot once the thread is actually on screen. On the bare
-  // /messages route the default thread is only visible from lg upwards.
+  // Mark read once the thread is actually on screen (the default thread is hidden below lg).
   useEffect(() => {
-    if (!hydrated) return;
+    if (!newestUnreadId || lastRead.current === newestUnreadId) return;
     if (isDefaultView && !window.matchMedia(LG_QUERY).matches) return;
-    markRead(conversation.id);
-  }, [conversation.id, hydrated, isDefaultView, markRead]);
+    lastRead.current = newestUnreadId;
+    markRead.mutate(newestUnreadId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestUnreadId, isDefaultView]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -357,13 +374,7 @@ function Thread({
         >
           <MaskIcon src={ICONS.back} className="-rotate-90" />
         </Link>
-        <Image
-          src={conversation.avatar}
-          width={70}
-          height={70}
-          alt=""
-          className="size-14 shrink-0 rounded-full object-cover sm:size-[70px]"
-        />
+        <Avatar conversation={conversation} size={56} />
         <div className="flex min-w-0 flex-col gap-2 leading-[1.2]">
           <h2
             id={titleId}
@@ -384,13 +395,24 @@ function Thread({
         aria-label={`Conversation with ${conversation.name}`}
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-5"
       >
-        {messages.map((message) => (
-          <MessageBubble
-            key={message.id}
-            message={message}
-            avatar={conversation.avatar}
-          />
-        ))}
+        {query.isLoading ? (
+          <li className="text-[14px] text-muted-text">Loading messages…</li>
+        ) : query.isError ? (
+          <li role="alert" className="text-[14px] text-red-600">
+            {getErrorMessage(
+              query.error,
+              "We couldn't load this conversation.",
+            )}
+          </li>
+        ) : messages.length === 0 ? (
+          <li className="text-[14px] text-muted-text">
+            No messages yet. Say hello!
+          </li>
+        ) : (
+          messages.map((m) => (
+            <MessageBubble key={m.id} message={m} conversation={conversation} />
+          ))
+        )}
         <li ref={endRef} aria-hidden="true" className="h-0 shrink-0" />
       </ol>
 
@@ -400,14 +422,15 @@ function Thread({
 }
 
 /**
- * Inbox (Figma 11380:11948). From lg up the list and thread sit side by side;
- * below lg `/messages` shows the list and `/messages/[id]` shows the thread.
+ * Inbox: Platform Support plus one thread per active, paid engagement. From lg
+ * up the list and thread sit side by side; below lg `/messages` shows the list
+ * and `/messages/[id]` the thread. Threads poll every 5 s while the tab is visible.
  */
 export function Inbox({ conversationId }: { conversationId?: string }) {
-  const conversation = findConversation(
-    conversationId ?? DEFAULT_CONVERSATION_ID,
-  )!;
+  const { conversations, isLoading, error } = useConversations();
+  const activeId = conversationId ?? SUPPORT_ID;
   const threadOpen = Boolean(conversationId);
+  const conversation = conversations.find((c) => c.id === activeId);
 
   return (
     <div className="flex h-[calc(100dvh-77px)] min-h-[480px] lg:h-dvh">
@@ -417,7 +440,12 @@ export function Inbox({ conversationId }: { conversationId?: string }) {
           threadOpen ? "hidden" : "flex",
         )}
       >
-        <ConversationList activeId={conversation.id} />
+        <ConversationList
+          conversations={conversations}
+          loading={isLoading}
+          error={error}
+          activeId={activeId}
+        />
       </div>
       <div
         className={cn(
@@ -425,7 +453,20 @@ export function Inbox({ conversationId }: { conversationId?: string }) {
           threadOpen ? "flex" : "hidden",
         )}
       >
-        <Thread conversation={conversation} isDefaultView={!threadOpen} />
+        {conversation ? (
+          <Thread
+            key={conversation.id}
+            conversation={conversation}
+            isDefaultView={!threadOpen}
+          />
+        ) : isLoading ? (
+          <p className="p-5 text-[14px] text-muted-text">Loading…</p>
+        ) : (
+          <p role="status" className="p-5 text-[14px] text-muted-text">
+            This conversation isn’t available. Project chats open once the
+            engagement is active and paid.
+          </p>
+        )}
       </div>
     </div>
   );

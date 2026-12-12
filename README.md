@@ -103,7 +103,7 @@ and keep state in browser localStorage**; they are replaced in the order below.
 | Interview requests, contracts, meetings               | `/dashboard/requests`, `…/contracts[/id]`, `…/meetings` | **Live** | `GET /request/my-requests`, `PATCH /request/accept|reject/:id`, `GET /meeting-schedule/my-schedules`, `PATCH …/:id/status`, `GET /engagement[/:id]`, `POST /engagement/:id/sign|decline` (typed signature; DocuSign pending) |
 | Engagements / projects (milestones, deliverables)    | `/dashboard/engagement`, `…/[id]`               | **Live** | `GET /engagement[/:id]`, `PATCH /engagement/:id/milestones/:mid` (status), `/documents?engagementId=` |
 | Engagements                                           | `/dashboard/engagement`                         | Mock     | `GET /engagement`                                                                                                                                                        |
-| Messages                                              | `/dashboard/messages`                           | Mock     | `/engagement/:id/messages`, `/support/me`                                                                                                                                |
+| Messages (support + project chats, polled)            | `/dashboard/messages`, `…/[support or engagement id]` | **Live** | `GET /engagement/messages/inbox`, `/engagement/inbox/me`, `/engagement/:id/messages` (GET/POST), `PATCH …/messages/read`, `/support/me[/unread|/read]` |
 | Reviews                                               | `/dashboard/reviews`                            | Mock     | `GET /reviews/me`                                                                                                                                                        |
 | Dashboard overview                                    | `/dashboard`                                    | Mock     | `GET /dashboard/bookkeeper`                                                                                                                                              |
 
@@ -184,7 +184,7 @@ src/
 ├── features/<feature>/         # api.ts (hooks), components/, types, tests
 │   └── account, auth, onboarding, settings, notifications   ← API-backed
 │       overview, profile, applications, assessments, courses, certificates,
-│       interviews, engagement, messages, reviews              ← still mock
+│       reviews                                                      ← still mock
 ├── lib/                        # api, http, backend-session, recaptcha, query-keys, legacy-storage
 ├── store/                      # remaining mock-era zustand stores
 ├── types/                      # next-auth typings, domain.ts (API shapes)
