@@ -62,6 +62,8 @@ export type BookkeeperProfile = {
   status: BookkeeperStatus;
   /** `draft` until the application is submitted. */
   applicationStatus?: "draft" | "submitted";
+  applicationSubmittedAt?: string;
+  reviewedAt?: string;
   rejectionReason?: string;
   firstName?: string;
   lastName?: string;

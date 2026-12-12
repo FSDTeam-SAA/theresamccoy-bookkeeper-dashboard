@@ -7,9 +7,9 @@ const required = (label: string, max = 120) =>
     .min(1, `${label} is required`)
     .max(max, `${label} must be ${max} characters or fewer`);
 
+/** Email is read-only: changing it would alter the sign-in identity. */
 export const personalInfoSchema = z.object({
   fullName: required("Full name", 80).min(2, "Full name is too short"),
-  email: z.string().trim().pipe(z.email("Enter a valid email address")),
   location: required("Location", 120),
   phone: z
     .string()
@@ -28,6 +28,8 @@ export const certificationsSchema = z.object({
     z.object({
       id: z.string(),
       issuer: z.string().optional(),
+      /** Saved certificate PDF; carried through so a save doesn't drop it. */
+      documentUrl: z.string().optional(),
       title: required("Title"),
       year: z
         .string()
@@ -50,6 +52,11 @@ export const portfolioSchema = z.object({
       description: required("Sub-title", 500),
       department: required("Department", 60),
       fileName: z.string().optional(),
+      /** Saved PDF on the server, and a newly chosen one (uploaded on save). */
+      fileUrl: z.string().optional(),
+      file: z
+        .custom<File>((v) => typeof File !== "undefined" && v instanceof File)
+        .optional(),
     }),
   ),
 });

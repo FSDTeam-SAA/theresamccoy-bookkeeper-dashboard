@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PROFILE_ICONS } from "../constants";
 import type { Profile } from "../types";
@@ -82,13 +83,26 @@ export function ListDivider() {
 
 export function ProfilePhoto({
   src,
+  name = "",
   objectPosition = "center",
   unoptimized,
 }: {
   src: string;
+  /** Used for the initials shown when there is no photo. */
+  name?: string;
   objectPosition?: string;
   unoptimized?: boolean;
 }) {
+  if (!src)
+    return (
+      <span
+        role="img"
+        aria-label={name ? `${name} (no photo)` : "No profile photo"}
+        className="flex size-full items-center justify-center bg-brand-100 font-onest text-[56px] font-medium text-brand-900"
+      >
+        {initials(name)}
+      </span>
+    );
   return (
     <Image
       src={src}
@@ -107,9 +121,14 @@ export function ProfileMeta({ profile }: { profile: Profile }) {
   const items = [
     { icon: PROFILE_ICONS.location, text: profile.personal.location },
     { icon: PROFILE_ICONS.dot, text: profile.other.languages },
-    { icon: PROFILE_ICONS.dot, text: `${profile.other.experienceYears}yr exp` },
+    {
+      icon: PROFILE_ICONS.dot,
+      text: profile.other.experienceYears
+        ? `${profile.other.experienceYears}yr exp`
+        : "",
+    },
     { icon: PROFILE_ICONS.dot, text: profile.other.availability },
-  ];
+  ].filter((item) => item.text);
   return (
     <ul className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {items.map((item, index) => (

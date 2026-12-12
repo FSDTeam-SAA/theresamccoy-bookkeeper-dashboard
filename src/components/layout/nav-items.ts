@@ -15,7 +15,11 @@ export const dashboardNavItems: DashboardNavItem[] = [
     icon: icon("dashboard"),
     iconSize: 28,
   },
-  { label: "Profile & Skills", href: "/dashboard/profile", icon: icon("profile") },
+  {
+    label: "Profile & Skills",
+    href: "/dashboard/profile",
+    icon: icon("profile"),
+  },
   {
     label: "Application",
     href: "/dashboard/application",
@@ -27,7 +31,16 @@ export const dashboardNavItems: DashboardNavItem[] = [
     href: "/dashboard/certificates",
     icon: icon("certificates"),
   },
-  { label: "Engagement", href: "/dashboard/engagement", icon: icon("engagement") },
+  {
+    label: "Documents",
+    href: "/dashboard/documents",
+    icon: icon("application"),
+  },
+  {
+    label: "Engagement",
+    href: "/dashboard/engagement",
+    icon: icon("engagement"),
+  },
   { label: "Requests", href: "/dashboard/requests", icon: icon("requests") },
   { label: "Messages", href: "/dashboard/messages", icon: icon("messages") },
   { label: "Reviews", href: "/dashboard/reviews", icon: icon("reviews") },

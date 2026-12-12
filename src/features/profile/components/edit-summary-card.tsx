@@ -5,19 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PROFILE_ICONS, PROFILE_ROUTES, RESUME_ACCEPT } from "../constants";
-import { useProfileStore } from "../store";
+import { getErrorMessage } from "@/lib/http";
+import { useSaveProfile } from "../api";
+import type { Profile } from "../types";
 import { ProfileIcon, ProfileMeta, ProfilePhoto } from "./profile-ui";
 
-const RESUME_TYPES = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
-
-export function EditSummaryCard() {
-  const profile = useProfileStore((state) => state.profile);
-  const setPhotoFileName = useProfileStore((state) => state.setPhotoFileName);
-  const setResumeFileName = useProfileStore((state) => state.setResumeFileName);
+/** Photos and resumes are saved as soon as they are chosen. */
+export function EditSummaryCard({ profile }: { profile: Profile }) {
+  const save = useSaveProfile();
 
   const photoInputRef = useRef<HTMLInputElement>(null);
   const resumeInputRef = useRef<HTMLInputElement>(null);
@@ -29,7 +24,7 @@ export function EditSummaryCard() {
     return () => URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
 
-  const onPhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const onPhotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -37,21 +32,31 @@ export function EditSummaryCard() {
       toast.error("Please choose an image file.");
       return;
     }
-    setPhotoPreview(URL.createObjectURL(file));
-    setPhotoFileName(file.name);
-    toast.success("Profile photo updated");
+    const preview = URL.createObjectURL(file);
+    setPhotoPreview(preview);
+    try {
+      await save.mutateAsync({ fields: {}, files: { profilePicture: file } });
+      toast.success("Profile photo updated");
+    } catch (error) {
+      setPhotoPreview(null);
+      toast.error(getErrorMessage(error, "Could not upload your photo."));
+    }
   };
 
-  const onResumeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const onResumeChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!RESUME_TYPES.has(file.type) && !/\.(pdf|docx?)$/i.test(file.name)) {
-      toast.error("Resume must be a PDF or Word document.");
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+      toast.error("Resume must be a PDF file.");
       return;
     }
-    setResumeFileName(file.name);
-    toast.success("Resume uploaded", { description: file.name });
+    try {
+      await save.mutateAsync({ fields: {}, files: { uploadResume: file } });
+      toast.success("Resume uploaded", { description: file.name });
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not upload your resume."));
+    }
   };
 
   return (
@@ -63,7 +68,11 @@ export function EditSummaryCard() {
         {photoPreview ? (
           <ProfilePhoto src={photoPreview} unoptimized />
         ) : (
-          <ProfilePhoto src={profile.photoUrl} objectPosition="50% 15%" />
+          <ProfilePhoto
+            src={profile.photoUrl}
+            name={profile.personal.fullName}
+            objectPosition="50% 15%"
+          />
         )}
         <button
           type="button"
@@ -108,13 +117,18 @@ export function EditSummaryCard() {
             onClick={() => resumeInputRef.current?.click()}
             className="h-auto rounded-[32px] px-4 py-2 text-[14px] leading-[1.2] font-light"
           >
-            Upload Resume
+            {save.isPending ? "Uploading…" : "Upload Resume"}
             <ProfileIcon src={PROFILE_ICONS.upload} size={16} />
           </Button>
-          {profile.resumeFileName ? (
-            <span className="truncate font-onest text-[14px] font-light text-[#6a6a6a]">
-              {profile.resumeFileName}
-            </span>
+          {profile.resumeUrl ? (
+            <a
+              href={profile.resumeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="truncate font-onest text-[14px] font-light text-brand-900 underline"
+            >
+              View current resume
+            </a>
           ) : null}
           <input
             ref={resumeInputRef}

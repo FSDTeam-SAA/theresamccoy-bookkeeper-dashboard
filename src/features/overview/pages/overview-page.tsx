@@ -15,7 +15,8 @@ import {
   type AssessmentProgress,
 } from "../constants";
 
-const card = "rounded-[8px] bg-mist-50 drop-shadow-[0px_4px_3px_rgba(0,0,0,0.1)]";
+const card =
+  "rounded-[8px] bg-mist-50 drop-shadow-[0px_4px_3px_rgba(0,0,0,0.1)]";
 const panel =
   "flex flex-col gap-6 rounded-[8px] bg-white p-4 drop-shadow-[4px_4px_5px_rgba(0,0,0,0.12)] lg:min-h-[322px]";
 const panelButton = "h-12 w-full rounded-[4px] px-4 text-[16px] font-medium";
@@ -26,7 +27,13 @@ const statusColor: Record<AssessmentProgress["status"], string> = {
   Completed: "text-[#059669]",
 };
 
-function PanelHeading({ title, description }: { title: string; description: string }) {
+function PanelHeading({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
   return (
     <div className="flex flex-col gap-2 leading-[1.2]">
       <h2 className="text-[18px] font-semibold text-ink">{title}</h2>
@@ -56,7 +63,10 @@ export function OverviewPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex h-12 w-[100px] items-center justify-center gap-[6px] rounded-[8px] bg-[rgba(76,175,130,0.15)] text-[12px] leading-[1.2] font-medium text-[#94b8a2]">
-              <span aria-hidden="true" className="size-[6px] rounded-[3px] bg-[#94b8a2]" />
+              <span
+                aria-hidden="true"
+                className="size-[6px] rounded-[3px] bg-[#94b8a2]"
+              />
               Available
             </span>
             <Link
@@ -78,8 +88,16 @@ export function OverviewPage() {
         {/* Stat cards */}
         <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           {overviewStats.map((stat) => (
-            <li key={stat.label} className={cn(card, "flex min-h-[139px] flex-col justify-center gap-4 p-4")}>
-              <p className="font-wix text-[14px] leading-[1.2] text-grey-300">{stat.label}</p>
+            <li
+              key={stat.label}
+              className={cn(
+                card,
+                "flex min-h-[139px] flex-col justify-center gap-4 p-4",
+              )}
+            >
+              <p className="font-wix text-[14px] leading-[1.2] text-grey-300">
+                {stat.label}
+              </p>
               <p className="flex items-center gap-3 text-[24px] leading-[1.2] font-semibold text-brand-900">
                 <span
                   aria-hidden="true"
@@ -106,7 +124,12 @@ export function OverviewPage() {
                   <li key={item.label} className="flex items-center gap-2">
                     {item.done ? (
                       <span className="flex size-4 items-center justify-center rounded-[8px] bg-brand-900">
-                        <Image src="/images/dashboard/overview/check.svg" alt="" width={9} height={9} />
+                        <Image
+                          src="/images/dashboard/overview/check.svg"
+                          alt=""
+                          width={9}
+                          height={9}
+                        />
                       </span>
                     ) : (
                       <span className="size-4 rounded-[8px] border-2 border-brand-100" />
@@ -118,7 +141,9 @@ export function OverviewPage() {
                       )}
                     >
                       {item.label}
-                      <span className="sr-only">{item.done ? " (complete)" : " (incomplete)"}</span>
+                      <span className="sr-only">
+                        {item.done ? " (complete)" : " (incomplete)"}
+                      </span>
                     </span>
                   </li>
                 ))}
@@ -139,7 +164,9 @@ export function OverviewPage() {
                 <li key={item.name} className="flex flex-col gap-[2px]">
                   <div className="flex items-center justify-between text-[14px] leading-[1.2] font-light">
                     <span className="text-ink">{item.name}</span>
-                    <span className={statusColor[item.status]}>{item.status}</span>
+                    <span className={statusColor[item.status]}>
+                      {item.status}
+                    </span>
                   </div>
                   <div
                     role="progressbar"
@@ -152,7 +179,9 @@ export function OverviewPage() {
                     <div
                       className={cn(
                         "h-full rounded-[3px]",
-                        item.status === "Completed" ? "bg-[#059669]" : "bg-[#1a5a7a]",
+                        item.status === "Completed"
+                          ? "bg-[#059669]"
+                          : "bg-[#1a5a7a]",
                       )}
                       style={{ width: `${item.progress}%` }}
                     />
@@ -166,7 +195,10 @@ export function OverviewPage() {
           </section>
 
           <section className={cn(panel, "justify-center")}>
-            <PanelHeading title="Recent Messages" description="Your latest client conversations." />
+            <PanelHeading
+              title="Recent Messages"
+              description="Your latest client conversations."
+            />
             <ul className="flex flex-col px-4 py-2">
               {recentMessages.map((message, index) => (
                 <li
@@ -196,9 +228,13 @@ export function OverviewPage() {
                         >
                           {message.from}
                         </span>
-                        <span className="shrink-0 font-light text-grey-200">{message.time}</span>
+                        <span className="shrink-0 font-light text-grey-200">
+                          {message.time}
+                        </span>
                       </div>
-                      <p className="truncate font-light text-grey-200">{message.preview}</p>
+                      <p className="truncate font-light text-grey-200">
+                        {message.preview}
+                      </p>
                     </div>
                     {message.unread ? (
                       <Image
@@ -249,7 +285,10 @@ export function OverviewPage() {
                 {action.href ? (
                   <Link
                     href={action.href}
-                    className={cn(className, "h-full transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-400")}
+                    className={cn(
+                      className,
+                      "h-full transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-400",
+                    )}
                   >
                     {body}
                   </Link>

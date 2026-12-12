@@ -87,22 +87,23 @@ The API integration is being rolled out screen by screen, following the bookkeep
 journey. **Screens marked "mock" still show sample data from `features/*/constants.ts`
 and keep state in browser localStorage**; they are replaced in the order below.
 
-| Area                                                  | Route                                       | Status      | API                                                                                                                                                                      |
-| ----------------------------------------------------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sign up, login, email verification, password recovery | `/signup`, `/login`, `/verify-email`, …     | **Live**    | `POST /auth/*`                                                                                                                                                           |
-| Settings (name, phone, password)                      | `/dashboard/settings`                       | **Live**    | `GET/PUT /user/profile`, `PATCH /bookkeeper/profile/me`, `POST /auth/change-password`                                                                                    |
-| Notifications bell                                    | dashboard header                            | **Live**    | `GET /notifications`, `…/unread-count`, `PATCH …/read`, `…/read-all`                                                                                                     |
-| Application (5-step wizard)                           | `/apply`                                    | **Live**    | `POST /bookkeeper`, `POST /bookkeeper/:id/{experience,skills,assessment,availability}`, `PATCH /bookkeeper/profile/me`, `POST /bookkeeper/profile/me/application/submit` |
-| Application status                                    | `/dashboard/application/submissions`        | Mock (next) | `GET /bookkeeper/profile/me`                                                                                                                                             |
-| Profile + AI CV                                       | `/dashboard/profile`                        | Mock        | `GET/PATCH /bookkeeper/profile/me`, `…/cv/generate`, `…/cv/refine`                                                                                                       |
-| Skills assessment                                     | `/dashboard/application/assessments/[slug]` | Mock        | `GET /applications/forms`, `POST /applications/save`, `PATCH /applications/:id/submit`                                                                                   |
-| Courses, lessons, quizzes, assignments                | `/dashboard/courses/…`                      | Mock        | `/course/*`                                                                                                                                                              |
-| Certificates                                          | `/dashboard/certificates`                   | Mock        | `GET /certificate`                                                                                                                                                       |
-| Interview requests, contracts, meetings               | `/dashboard/requests/…`                     | Mock        | `/request/*`, `/engagement/*`, `/meeting-schedule/*`                                                                                                                     |
-| Engagements                                           | `/dashboard/engagement`                     | Mock        | `GET /engagement`                                                                                                                                                        |
-| Messages                                              | `/dashboard/messages`                       | Mock        | `/engagement/:id/messages`, `/support/me`                                                                                                                                |
-| Reviews                                               | `/dashboard/reviews`                        | Mock        | `GET /reviews/me`                                                                                                                                                        |
-| Dashboard overview                                    | `/dashboard`                                | Mock        | `GET /dashboard/bookkeeper`                                                                                                                                              |
+| Area                                                  | Route                                           | Status   | API                                                                                                                                                                      |
+| ----------------------------------------------------- | ----------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sign up, login, email verification, password recovery | `/signup`, `/login`, `/verify-email`, …         | **Live** | `POST /auth/*`                                                                                                                                                           |
+| Settings (name, phone, password)                      | `/dashboard/settings`                           | **Live** | `GET/PUT /user/profile`, `PATCH /bookkeeper/profile/me`, `POST /auth/change-password`                                                                                    |
+| Notifications bell                                    | dashboard header                                | **Live** | `GET /notifications`, `…/unread-count`, `PATCH …/read`, `…/read-all`                                                                                                     |
+| Application (5-step wizard)                           | `/apply`                                        | **Live** | `POST /bookkeeper`, `POST /bookkeeper/:id/{experience,skills,assessment,availability}`, `PATCH /bookkeeper/profile/me`, `POST /bookkeeper/profile/me/application/submit` |
+| Application status + quick apply form                 | `/dashboard/application/submissions`, `…/new`   | **Live** | `GET /bookkeeper/profile/me`, `PATCH /bookkeeper/profile/me` (multipart), `POST …/application/submit`                                                                    |
+| Documents vault (upload, versions, download, delete)   | `/dashboard/documents`                          | **Live** | `GET/POST /documents`, `POST /documents/:id/versions`, `GET /documents/:id/download` (blob), `DELETE /documents/:id`. Needs S3 configured to upload. |
+| Profile, documents and AI CV                          | `/dashboard/profile`, `/dashboard/profile/edit` | **Live** | `GET/PATCH /bookkeeper/profile/me`, `POST …/cv/generate`, `POST …/cv/refine`                                                                                             |
+| Skills assessment                                     | `/dashboard/application/assessments/[slug]`     | Mock     | `GET /applications/forms`, `POST /applications/save`, `PATCH /applications/:id/submit`                                                                                   |
+| Courses, lessons, quizzes, assignments                | `/dashboard/courses/…`                          | Mock     | `/course/*`                                                                                                                                                              |
+| Certificates                                          | `/dashboard/certificates`                       | Mock     | `GET /certificate`                                                                                                                                                       |
+| Interview requests, contracts, meetings               | `/dashboard/requests/…`                         | Mock     | `/request/*`, `/engagement/*`, `/meeting-schedule/*`                                                                                                                     |
+| Engagements                                           | `/dashboard/engagement`                         | Mock     | `GET /engagement`                                                                                                                                                        |
+| Messages                                              | `/dashboard/messages`                           | Mock     | `/engagement/:id/messages`, `/support/me`                                                                                                                                |
+| Reviews                                               | `/dashboard/reviews`                            | Mock     | `GET /reviews/me`                                                                                                                                                        |
+| Dashboard overview                                    | `/dashboard`                                    | Mock     | `GET /dashboard/bookkeeper`                                                                                                                                              |
 
 The full endpoint reference is the backend's `FRONTEND_INTEGRATION_GUIDE.md`.
 
@@ -122,6 +123,22 @@ The full endpoint reference is the backend's `FRONTEND_INTEGRATION_GUIDE.md`.
   "AWS S3 is not configured".
 - The assessment step's "I have completed the assessment" box is still a
   self-declaration until the assessments screen is connected.
+- **Documents are PDF only.** The API rejects Word files, so resumes, cover letters,
+  certificates and portfolio files are limited to PDF.
+
+### Profile and documents
+
+- Every profile section saves independently with `PATCH /bookkeeper/profile/me`
+  (multipart). Name, phone and photo also update the account.
+- **Email is read-only.** The API deliberately never changes the sign-in email from a
+  profile edit.
+- Certificates and portfolio items keep their saved documents when a section is saved.
+  A newly chosen PDF is matched to its item with `uploadIndex`, so adding one file never
+  re-attaches files to other items.
+- **AI CV** (`/dashboard/profile`): "Generate my CV" and "Refine with AI" (any section,
+  with an instruction). Calls take up to ~45 s (the client allows 60 s). If the AI says
+  the profile is incomplete, its reason is shown. Regenerating asks first, because it
+  discards refinements.
 
 ---
 

@@ -14,7 +14,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { certificationsSchema, type CertificationsValues } from "../schemas";
-import { createId, useProfileStore } from "../store";
+import { getErrorMessage } from "@/lib/http";
+import { useSaveProfile } from "../api";
+import { certificatesToFields, rowId } from "../mappers";
+import type { Certificate } from "../types";
 import { RemoveRowButton, RowControls } from "./edit-row-controls";
 import {
   SectionCard,
@@ -23,9 +26,12 @@ import {
   fieldLabelClass,
 } from "./profile-ui";
 
-export function EditCertificationsSection() {
-  const certificates = useProfileStore((state) => state.profile.certificates);
-  const setCertificates = useProfileStore((state) => state.setCertificates);
+export function EditCertificationsSection({
+  certificates,
+}: {
+  certificates: Certificate[];
+}) {
+  const save = useSaveProfile();
 
   const form = useForm<CertificationsValues>({
     resolver: zodResolver(certificationsSchema),
@@ -37,8 +43,17 @@ export function EditCertificationsSection() {
     keyName: "key",
   });
 
-  const onSubmit = (values: CertificationsValues) => {
-    setCertificates(values.certificates);
+  const onSubmit = async (values: CertificationsValues) => {
+    try {
+      await save.mutateAsync({
+        fields: certificatesToFields(values.certificates),
+      });
+    } catch (error) {
+      toast.error(
+        getErrorMessage(error, "Could not save your certifications."),
+      );
+      return;
+    }
     form.reset(values);
     toast.success("Certifications saved");
   };
@@ -111,9 +126,7 @@ export function EditCertificationsSection() {
           <RowControls
             addRowLabel="Add certification row"
             saveLabel="Add certifications"
-            onAddRow={() =>
-              append({ id: createId("cert"), title: "", year: "" })
-            }
+            onAddRow={() => append({ id: rowId("cert"), title: "", year: "" })}
           />
         </form>
       </Form>

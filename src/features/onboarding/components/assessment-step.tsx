@@ -17,7 +17,7 @@ import {
   type StepProps,
 } from "./step-shared";
 
-const RESUME_PATTERN = /\.(pdf|docx?)$/i;
+const RESUME_PATTERN = /\.pdf$/i;
 
 /** Step 4 has no Figma design; built in the same visual language. */
 export function AssessmentStep({ onNext, onBack }: StepProps) {
@@ -46,7 +46,7 @@ export function AssessmentStep({ onNext, onBack }: StepProps) {
     if (!file) return;
     if (!RESUME_PATTERN.test(file.name)) {
       setError("resumeFileName", {
-        message: "Upload a PDF, DOC or DOCX file",
+        message: "Upload your resume as a PDF file",
       });
     } else if (file.size > RESUME_MAX_BYTES) {
       setError("resumeFileName", { message: "File must be 5 MB or smaller" });
@@ -158,7 +158,7 @@ export function AssessmentStep({ onNext, onBack }: StepProps) {
             onChange={(e) => onFileChange(e.target.files?.[0])}
           />
           <p id="resume-hint" className="font-onest text-sm text-muted-text">
-            PDF, DOC or DOCX, up to 5 MB.
+            PDF only, up to 5 MB.
           </p>
           <FieldError id="resumeFileName" message={resumeError} />
         </div>

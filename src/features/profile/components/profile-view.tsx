@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PROFILE_ICONS, PROFILE_ROUTES } from "../constants";
-import { useProfileHydrated, useProfileStore } from "../store";
-import type { PortfolioItem } from "../types";
+import type { PortfolioItem, Profile } from "../types";
+import { CvPanel } from "./cv-panel";
+import { ProfileGate } from "./profile-gate";
 import {
   ListDivider,
   ProfileIcon,
@@ -35,28 +35,44 @@ function InfoField({ label, value }: { label: string; value: string }) {
 }
 
 function ViewFileButton({ item }: { item: PortfolioItem }) {
+  const style =
+    "h-auto rounded-[8px] border-[0.5px] px-4 py-2 text-[12px] leading-[1.2] font-light";
+  if (!item.fileUrl)
+    return (
+      <Button
+        type="button"
+        variant="brand-outline"
+        disabled
+        title="No file uploaded"
+        aria-label={`View file for ${item.title}`}
+        className={style}
+      >
+        View File
+      </Button>
+    );
   return (
-    <Button
-      type="button"
-      variant="brand-outline"
-      disabled={!item.fileName}
-      title={item.fileName ?? "No file uploaded"}
-      aria-label={`View file for ${item.title}`}
-      onClick={() =>
-        toast.info(item.fileName ?? "No file uploaded", {
-          description: "File previews will be available once uploads are live.",
-        })
-      }
-      className="h-auto rounded-[8px] border-[0.5px] px-4 py-2 text-[12px] leading-[1.2] font-light"
-    >
-      View File
+    <Button asChild variant="brand-outline" className={style}>
+      <a
+        href={item.fileUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`View file for ${item.title}`}
+      >
+        View File
+      </a>
     </Button>
   );
 }
 
 export function ProfileView() {
-  useProfileHydrated();
-  const profile = useProfileStore((state) => state.profile);
+  return (
+    <ProfileGate>
+      {(profile) => <ProfileContent profile={profile} />}
+    </ProfileGate>
+  );
+}
+
+function ProfileContent({ profile }: { profile: Profile }) {
   const { personal } = profile;
 
   return (
@@ -67,7 +83,7 @@ export function ProfileView() {
         className="flex w-full flex-col gap-6 rounded-[8px] bg-white p-4 sm:flex-row sm:items-center sm:gap-8 sm:p-8"
       >
         <div className="relative h-[174px] w-full shrink-0 overflow-hidden rounded-[8px] bg-[#d9d9d9] sm:w-[230px]">
-          <ProfilePhoto src={profile.photoUrl} />
+          <ProfilePhoto src={profile.photoUrl} name={personal.fullName} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-2.5">
@@ -90,6 +106,16 @@ export function ProfileView() {
               {profile.headline}
             </p>
             <ProfileMeta profile={profile} />
+            {profile.resumeUrl ? (
+              <a
+                href={profile.resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-onest text-[16px] font-light text-brand-900 underline"
+              >
+                View resume
+              </a>
+            ) : null}
             {profile.availableNow ? (
               <p className="font-onest text-[18px] leading-[1.2] font-normal text-[#059669]">
                 Available Now
@@ -191,6 +217,8 @@ export function ProfileView() {
           <p className={rowSubtitleClass}>No portfolio items added yet.</p>
         )}
       </SectionCard>
+
+      <CvPanel cv={profile.cv} generatedAt={profile.cvGeneratedAt} />
     </>
   );
 }

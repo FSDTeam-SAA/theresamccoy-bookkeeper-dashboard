@@ -18,7 +18,8 @@ export const ASSESSMENT_HREF =
   "/dashboard/application/assessments/core-bookkeeping-fundamentals";
 export const SUBMISSIONS_HREF = "/dashboard/application/submissions";
 
-export const RESUME_ACCEPT = ".pdf,.doc,.docx";
+// The API only accepts PDF documents (Word files are rejected by the upload filter).
+export const RESUME_ACCEPT = ".pdf,application/pdf";
 export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 
 // Figma: "Which industries do you have experience bookkeeping for?"

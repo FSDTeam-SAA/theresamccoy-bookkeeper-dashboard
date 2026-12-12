@@ -7,6 +7,8 @@
 export const MIGRATED_LEGACY_KEYS = [
   "bookkeeper-settings",
   "bookkeeper-apply-draft",
+  "bookkeeper-applications",
+  "bookkeeper-profile",
 ] as const;
 
 /** Removes migrated legacy keys. Safe to call repeatedly; never throws. */

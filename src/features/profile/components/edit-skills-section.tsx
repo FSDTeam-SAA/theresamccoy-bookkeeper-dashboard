@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PROFILE_ICONS } from "../constants";
 import { skillSchema } from "../schemas";
-import { useProfileStore } from "../store";
+import { getErrorMessage } from "@/lib/http";
+import { useSaveProfile } from "../api";
 import {
   ProfileIcon,
   SectionCard,
@@ -15,15 +16,26 @@ import {
   sectionButtonClass,
 } from "./profile-ui";
 
-export function EditSkillsSection() {
-  const skills = useProfileStore((state) => state.profile.skills);
-  const setSkills = useProfileStore((state) => state.setSkills);
+export function EditSkillsSection({ skills }: { skills: string[] }) {
+  const save = useSaveProfile();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
   const errorId = `${inputId}-error`;
 
-  const addSkill = () => {
+  /** Skills save immediately (each add/remove is its own PATCH). */
+  const persist = async (next: string[], message: string, skill: string) => {
+    try {
+      await save.mutateAsync({ fields: { skills: next } });
+      toast.success(message, { description: skill });
+      return true;
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Could not save your skills."));
+      return false;
+    }
+  };
+
+  const addSkill = async () => {
     const parsed = skillSchema.safeParse(draft);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Enter a skill");
@@ -34,16 +46,18 @@ export function EditSkillsSection() {
       setError(`"${skill}" is already in your skills`);
       return;
     }
-    setSkills([...skills, skill]);
-    setDraft("");
-    setError(null);
-    toast.success("Skill added", { description: skill });
+    if (await persist([...skills, skill], "Skill added", skill)) {
+      setDraft("");
+      setError(null);
+    }
   };
 
-  const removeSkill = (skill: string) => {
-    setSkills(skills.filter((s) => s !== skill));
-    toast.success("Skill removed", { description: skill });
-  };
+  const removeSkill = (skill: string) =>
+    persist(
+      skills.filter((s) => s !== skill),
+      "Skill removed",
+      skill,
+    );
 
   return (
     <SectionCard title="Skills & Appreciation" titleId="edit-skills">

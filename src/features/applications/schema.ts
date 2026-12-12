@@ -19,6 +19,8 @@ const certificationSchema = z
   .object({
     title: z.string(),
     year: z.string(),
+    /** Document already saved on the server; kept unless a new file replaces it. */
+    fileUrl: z.string().optional(),
     document: fileField
       .refine((f) => extensionOf(f.name) === "pdf", "Upload a PDF file")
       .refine(withinSize, "PDF must be 5 MB or smaller")
@@ -52,7 +54,13 @@ const certificationSchema = z
     }
   });
 
-export const applicationSchema = z.object({
+/**
+ * `hasResume`: the profile already holds a resume (e.g. uploaded in the 5-step
+ * form), so a new file is optional. Otherwise the resume is required, and its
+ * error appears together with the other field errors.
+ */
+export const buildApplicationSchema = (hasResume: boolean) =>
+  z.object({
   experience: z
     .string()
     .trim()
@@ -72,10 +80,10 @@ export const applicationSchema = z.object({
     .min(1, "Enter your last educational qualification"),
   resume: fileField
     .optional()
-    .refine((f): f is File => f !== undefined, "Upload your resume")
+    .refine((f) => hasResume || f !== undefined, "Upload your resume")
     .refine(
       (f) => !f || RESUME_EXTENSIONS.includes(extensionOf(f.name)),
-      "Resume must be a PDF, DOC or DOCX file",
+      "Resume must be a PDF file",
     )
     .refine((f) => !f || withinSize(f), "Resume must be 5 MB or smaller"),
   coverLetter: fileField
@@ -83,6 +91,8 @@ export const applicationSchema = z.object({
     .optional(),
   certifications: z.array(certificationSchema),
 });
+
+export const applicationSchema = buildApplicationSchema(false);
 
 export type ApplicationFormInput = z.input<typeof applicationSchema>;
 export type ApplicationFormValues = z.output<typeof applicationSchema>;

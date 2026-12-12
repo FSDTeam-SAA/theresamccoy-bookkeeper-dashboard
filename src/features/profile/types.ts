@@ -1,3 +1,5 @@
+import type { GeneratedCv } from "./cv-types";
+
 export type PersonalInfo = {
   fullName: string;
   email: string;
@@ -12,6 +14,8 @@ export type Certificate = {
   /** Issuing body, shown under the title on the view page (not edited in the design). */
   issuer?: string;
   year: string;
+  /** Uploaded certificate PDF (kept as-is when the row is saved). */
+  documentUrl?: string;
 };
 
 export type PortfolioItem = {
@@ -19,8 +23,12 @@ export type PortfolioItem = {
   title: string;
   description: string;
   department: string;
-  /** Name of the uploaded PDF. Only the name is kept until a backend exists. */
+  /** Name of the PDF, shown in the form (from the saved URL or a new choice). */
   fileName?: string;
+  /** Saved PDF on the server. */
+  fileUrl?: string;
+  /** A newly chosen PDF, uploaded on save (form state only). */
+  file?: File;
 };
 
 export type OtherDetails = {
@@ -32,11 +40,16 @@ export type OtherDetails = {
 };
 
 export type Profile = {
+  /** AI-generated CV, once generated (see `cv-types.ts`). */
+  cv?: GeneratedCv;
+  cvGeneratedAt?: string;
   headline: string;
   availableNow: boolean;
+  /** Uploaded profile photo; empty when none (initials are shown instead). */
   photoUrl: string;
-  photoFileName?: string;
-  resumeFileName?: string;
+  resumeUrl?: string;
+  /** Review state of the marketplace profile. */
+  status?: "pending" | "approved" | "rejected";
   personal: PersonalInfo;
   skills: string[];
   certificates: Certificate[];

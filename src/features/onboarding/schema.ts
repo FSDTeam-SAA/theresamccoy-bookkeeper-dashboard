@@ -51,7 +51,7 @@ export const assessmentSchema = z.object({
   resumeFileName: z
     .string()
     .min(1, "Please upload your resume")
-    .regex(/\.(pdf|docx?)$/i, "Upload a PDF, DOC or DOCX file"),
+    .regex(/\.pdf$/i, "Upload your resume as a PDF file"),
 });
 
 export const availabilitySchema = z.object({

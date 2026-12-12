@@ -15,7 +15,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { otherDetailsSchema, type OtherDetailsValues } from "../schemas";
-import { useProfileStore } from "../store";
+import { applyServerErrors, getErrorMessage } from "@/lib/http";
+import { useSaveProfile } from "../api";
+import { otherToFields } from "../mappers";
+import type { OtherDetails } from "../types";
 import {
   SectionCard,
   fieldClass,
@@ -50,14 +53,21 @@ const ROW_TWO: FieldConfig[] = [
   { name: "availability", label: "Availability" },
 ];
 
-export function EditOtherSection() {
-  const other = useProfileStore((state) => state.profile.other);
-  const updateOther = useProfileStore((state) => state.updateOther);
+const FIELD_NAMES = [
+  "hourlyRate",
+  "projectsDone",
+  "experienceYears",
+  "languages",
+  "availability",
+] as const;
+
+export function EditOtherSection({ other }: { other: OtherDetails }) {
+  const save = useSaveProfile();
 
   const form = useForm<OtherDetailsValues>({
     resolver: zodResolver(otherDetailsSchema),
     defaultValues: {
-      hourlyRate: String(other.hourlyRate),
+      hourlyRate: other.hourlyRate ? String(other.hourlyRate) : "",
       projectsDone: String(other.projectsDone),
       experienceYears: String(other.experienceYears),
       languages: other.languages,
@@ -65,14 +75,38 @@ export function EditOtherSection() {
     },
   });
 
-  const onSubmit = (values: OtherDetailsValues) => {
-    updateOther({
-      hourlyRate: Number(values.hourlyRate),
-      projectsDone: Number(values.projectsDone),
-      experienceYears: Number(values.experienceYears),
-      languages: values.languages,
-      availability: values.availability,
-    });
+  const onSubmit = async (values: OtherDetailsValues) => {
+    try {
+      await save.mutateAsync({
+        fields: otherToFields({
+          hourlyRate: Number(values.hourlyRate),
+          projectsDone: Number(values.projectsDone),
+          experienceYears: Number(values.experienceYears),
+          languages: values.languages,
+          availability: values.availability,
+        }),
+      });
+    } catch (error) {
+      // The API names its fields differently (e.g. projectsCompleted).
+      const renamed = (field: string, e: { type: string; message: string }) =>
+        form.setError(
+          (field === "projectsCompleted"
+            ? "projectsDone"
+            : field === "yearsOfExperience"
+              ? "experienceYears"
+              : field) as (typeof FIELD_NAMES)[number],
+          e,
+        );
+      if (
+        !applyServerErrors(error, renamed, [
+          ...FIELD_NAMES,
+          "projectsCompleted",
+          "yearsOfExperience",
+        ] as const)
+      )
+        toast.error(getErrorMessage(error, "Could not save your details."));
+      return;
+    }
     form.reset(values);
     toast.success("Other details saved");
   };

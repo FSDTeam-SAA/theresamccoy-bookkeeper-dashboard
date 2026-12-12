@@ -17,7 +17,10 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { PROFILE_ICONS } from "../constants";
 import { portfolioSchema, type PortfolioValues } from "../schemas";
-import { createId, useProfileStore } from "../store";
+import { getErrorMessage } from "@/lib/http";
+import { useSaveProfile } from "../api";
+import { portfolioToFields, rowId } from "../mappers";
+import type { PortfolioItem } from "../types";
 import { RemoveRowButton, RowControls } from "./edit-row-controls";
 import {
   ProfileIcon,
@@ -43,7 +46,7 @@ function PdfUploadButton({
 }: {
   index: number;
   fileName?: string;
-  onSelect: (fileName: string) => void;
+  onSelect: (file: File) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -55,7 +58,7 @@ function PdfUploadButton({
       toast.error("Please choose a PDF file.");
       return;
     }
-    onSelect(file.name);
+    onSelect(file);
   };
 
   return (
@@ -95,9 +98,12 @@ function PdfUploadButton({
   );
 }
 
-export function EditPortfolioSection() {
-  const portfolio = useProfileStore((state) => state.profile.portfolio);
-  const setPortfolio = useProfileStore((state) => state.setPortfolio);
+export function EditPortfolioSection({
+  portfolio,
+}: {
+  portfolio: PortfolioItem[];
+}) {
+  const save = useSaveProfile();
 
   const form = useForm<PortfolioValues>({
     resolver: zodResolver(portfolioSchema),
@@ -110,8 +116,14 @@ export function EditPortfolioSection() {
   });
   const rows = useWatch({ control: form.control, name: "portfolio" });
 
-  const onSubmit = (values: PortfolioValues) => {
-    setPortfolio(values.portfolio);
+  const onSubmit = async (values: PortfolioValues) => {
+    const { fields, files } = portfolioToFields(values.portfolio);
+    try {
+      await save.mutateAsync({ fields, files: { portfolioFiles: files } });
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not save your portfolio."));
+      return;
+    }
     form.reset(values);
     toast.success("Portfolio saved");
   };
@@ -166,11 +178,14 @@ export function EditPortfolioSection() {
                 <PdfUploadButton
                   index={index}
                   fileName={rows?.[index]?.fileName}
-                  onSelect={(fileName) =>
-                    form.setValue(`portfolio.${index}.fileName`, fileName, {
+                  onSelect={(file) => {
+                    form.setValue(`portfolio.${index}.fileName`, file.name, {
                       shouldDirty: true,
-                    })
-                  }
+                    });
+                    form.setValue(`portfolio.${index}.file`, file, {
+                      shouldDirty: true,
+                    });
+                  }}
                 />
               </div>
               <RemoveRowButton
@@ -184,7 +199,7 @@ export function EditPortfolioSection() {
             saveLabel="Add portfolio"
             onAddRow={() =>
               append({
-                id: createId("portfolio"),
+                id: rowId("portfolio"),
                 title: "",
                 description: "",
                 department: "",

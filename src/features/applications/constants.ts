@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from "@/store/applications.store";
+import type { ApplicationStatus } from "./types";
 
 export const APPLICATIONS_ROUTE = "/dashboard/application/submissions";
 export const NEW_APPLICATION_ROUTE = "/dashboard/application/submissions/new";
@@ -9,9 +9,9 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MIN_CERTIFICATION_YEAR = 1950;
 export const MAX_EXPERIENCE_YEARS = 60;
 
-export const RESUME_ACCEPT =
-  ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-export const RESUME_EXTENSIONS = ["pdf", "doc", "docx"];
+// The API only accepts PDF documents (Word files are rejected by the upload filter).
+export const RESUME_ACCEPT = ".pdf,application/pdf";
+export const RESUME_EXTENSIONS = ["pdf"];
 export const PDF_ACCEPT = ".pdf,application/pdf";
 
 export const ICONS = {
@@ -46,6 +46,3 @@ export const CERTIFICATION_PLACEHOLDERS = [
   { title: "Xero Certified Advisor", year: "2021" },
   { title: "BAS Agent Registration", year: "2022" },
 ];
-
-export const RESUME_PREVIEW_UNAVAILABLE =
-  "Resume preview available once uploaded to the server";

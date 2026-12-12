@@ -1,5 +1,7 @@
+import type { BookkeeperProfile } from "@/types/domain";
 import type {
   ApplicationFilters,
+  ApplicationStatus,
   BookkeeperApplication,
   PageToken,
 } from "./types";
@@ -20,6 +22,49 @@ export function formatSubmittedDate(iso: string) {
 export function formatExperience(years: string) {
   const n = Number(years);
   return `${n} ${n === 1 ? "Year" : "Years"}`;
+}
+
+/** API review status → the label shown in the table. */
+const STATUS_LABEL: Record<BookkeeperProfile["status"], ApplicationStatus> = {
+  pending: "Under Review",
+  approved: "Approved",
+  rejected: "Rejected",
+};
+
+/** "APP-04821": a stable, readable reference derived from the profile id. */
+export function applicationCode(profileId: string) {
+  const n = Number.parseInt(profileId.slice(-6), 16) % 100000;
+  return `APP-${String(Number.isNaN(n) ? 0 : n).padStart(5, "0")}`;
+}
+
+/**
+ * A bookkeeper has exactly one application: their profile. It appears in the
+ * table only once it has been submitted (a draft is not an application yet).
+ */
+export function profileToApplication(
+  profile: BookkeeperProfile | null | undefined,
+): BookkeeperApplication | null {
+  if (!profile || profile.applicationStatus !== "submitted") return null;
+  const specializations = profile.specializations?.length
+    ? profile.specializations
+    : (profile.skills ?? []);
+  return {
+    id: applicationCode(profile._id),
+    submittedAt: profile.applicationSubmittedAt ?? profile.createdAt ?? "",
+    professionalTitle:
+      profile.professionalTitle ||
+      (profile.highestBookkeeperCredential &&
+      profile.highestBookkeeperCredential !== "None"
+        ? profile.highestBookkeeperCredential
+        : "Bookkeeper"),
+    experience:
+      profile.yearsOfExperience != null
+        ? formatExperience(String(profile.yearsOfExperience))
+        : (profile.experience ?? "—"),
+    specializations,
+    status: STATUS_LABEL[profile.status] ?? "Under Review",
+    resumeUrl: profile.uploadResume || undefined,
+  };
 }
 
 export function filterApplications(

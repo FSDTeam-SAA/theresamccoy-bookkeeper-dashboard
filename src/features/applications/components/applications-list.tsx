@@ -3,12 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import {
-  ICONS,
-  PAGE_SIZE,
-  RESUME_PREVIEW_UNAVAILABLE,
-  STATUS_OPTIONS,
-} from "../constants";
+import { ICONS, PAGE_SIZE, STATUS_OPTIONS } from "../constants";
 import type {
   ApplicationFilters,
   ApplicationStatus,
@@ -234,23 +229,31 @@ export function ApplicationsList({
                       {app.specializations.join(", ") || "—"}
                     </td>
                     <td className={cell}>
-                      <span
-                        className="inline-flex"
-                        title={
-                          app.resumeFileName
-                            ? RESUME_PREVIEW_UNAVAILABLE
-                            : "No resume uploaded"
-                        }
-                      >
-                        <button
-                          type="button"
-                          disabled
+                      {app.resumeUrl ? (
+                        <a
+                          href={app.resumeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           aria-label={`View resume for ${app.id}`}
-                          className="flex h-10 w-[78px] cursor-not-allowed items-center justify-center rounded-[4px] border border-[#f2f2f2] bg-[rgba(211,211,211,0.1)] p-4 font-onest text-[16px] leading-[1.2] font-normal text-[#a8a8a8]"
+                          className="flex h-10 w-[78px] items-center justify-center rounded-[4px] border border-brand-900 bg-white p-4 font-onest text-[16px] leading-[1.2] font-normal text-brand-900 hover:bg-brand-50"
                         >
                           View
-                        </button>
-                      </span>
+                        </a>
+                      ) : (
+                        <span
+                          className="inline-flex"
+                          title="No resume uploaded"
+                        >
+                          <button
+                            type="button"
+                            disabled
+                            aria-label={`View resume for ${app.id}`}
+                            className="flex h-10 w-[78px] cursor-not-allowed items-center justify-center rounded-[4px] border border-[#f2f2f2] bg-[rgba(211,211,211,0.1)] p-4 font-onest text-[16px] leading-[1.2] font-normal text-[#a8a8a8]"
+                          >
+                            View
+                          </button>
+                        </span>
+                      )}
                     </td>
                     <td className={cell}>
                       <StatusPill status={app.status} />

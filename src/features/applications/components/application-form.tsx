@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,8 +10,12 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCurrentUser } from "@/features/account/api";
+import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
-import { useApplicationsStore } from "@/store/applications.store";
+import type { BookkeeperProfile, CurrentUser } from "@/types/domain";
+import { useApplication, useQuickApply } from "../api";
 import {
   APPLICATIONS_ROUTE,
   CERTIFICATION_PLACEHOLDERS,
@@ -19,11 +24,10 @@ import {
   RESUME_ACCEPT,
 } from "../constants";
 import {
-  applicationSchema,
+  buildApplicationSchema,
   type ApplicationFormInput,
   type ApplicationFormValues,
 } from "../schema";
-import { formatExperience } from "../utils";
 import { ChipInput } from "./chip-input";
 import { FileUploadButton } from "./file-upload-button";
 import {
@@ -34,22 +38,94 @@ import {
   sectionLabel,
 } from "./form-styles";
 
-const emptyRow = { title: "", year: "", document: undefined };
-
-const defaultValues: ApplicationFormInput = {
-  experience: "",
-  skills: [],
-  specializations: [],
-  qualification: "",
-  resume: undefined,
-  coverLetter: undefined,
-  certifications: [emptyRow],
+const emptyRow = {
+  title: "",
+  year: "",
+  document: undefined,
+  fileUrl: undefined,
 };
+
+/** Starts from whatever the profile already holds (e.g. from the 5-step form). */
+function initialValues(
+  profile: BookkeeperProfile | null,
+): ApplicationFormInput {
+  const certifications = (profile?.certifications ?? []).map((c) => ({
+    title: c.title,
+    year: c.year ? String(c.year) : "",
+    document: undefined,
+    fileUrl: c.documentUrl,
+  }));
+  return {
+    experience:
+      profile?.yearsOfExperience != null
+        ? String(profile.yearsOfExperience)
+        : "",
+    skills: profile?.skills ?? [],
+    specializations: profile?.specializations ?? [],
+    qualification:
+      profile?.educationalQualification ??
+      profile?.lastEducationalQualification ??
+      "",
+    resume: undefined,
+    coverLetter: undefined,
+    certifications: [...certifications, emptyRow],
+  };
+}
 
 /** Figma 11525:19323 — submit an application to become a bookkeeper. */
 export function ApplicationForm() {
   const router = useRouter();
-  const submitApplication = useApplicationsStore((s) => s.submitApplication);
+  const user = useCurrentUser();
+  const { profile, isPending, isError, refetch } = useApplication();
+
+  // One application per bookkeeper: once submitted (and not rejected) the
+  // status page replaces this form.
+  const submitted =
+    profile?.applicationStatus === "submitted" && profile.status !== "rejected";
+  useEffect(() => {
+    if (submitted) router.replace(APPLICATIONS_ROUTE);
+  }, [submitted, router]);
+
+  if (isError || user.isError)
+    return (
+      <div role="alert" className="px-4 py-6 font-onest sm:px-6">
+        We couldn’t load your details.{" "}
+        <button
+          type="button"
+          className="underline"
+          onClick={() => {
+            void refetch();
+            void user.refetch();
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  if (isPending || user.isPending || submitted || !user.data)
+    return (
+      <div aria-busy="true" className="flex flex-col gap-4 px-4 py-6 sm:px-6">
+        <span className="sr-only">Loading…</span>
+        <Skeleton className="h-10 w-80" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  return <ApplicationFormFields profile={profile} user={user.data} />;
+}
+
+function ApplicationFormFields({
+  profile,
+  user,
+}: {
+  profile: BookkeeperProfile | null;
+  user: CurrentUser;
+}) {
+  const router = useRouter();
+  const quickApply = useQuickApply();
+  const schema = useMemo(
+    () => buildApplicationSchema(Boolean(profile?.uploadResume)),
+    [profile?.uploadResume],
+  );
 
   const {
     control,
@@ -59,8 +135,8 @@ export function ApplicationForm() {
     getValues,
     formState: { errors, isSubmitting },
   } = useForm<ApplicationFormInput, unknown, ApplicationFormValues>({
-    resolver: zodResolver(applicationSchema),
-    defaultValues,
+    resolver: zodResolver(schema),
+    defaultValues: initialValues(profile),
   });
   const { fields, append, remove } = useFieldArray({
     control,
@@ -81,17 +157,15 @@ export function ApplicationForm() {
     addRow();
   };
 
-  const onSubmit = (values: ApplicationFormValues) => {
-    const firstTitle = values.certifications
-      .map((c) => c.title.trim())
-      .find(Boolean);
-    submitApplication({
-      professionalTitle: firstTitle || "Bookkeeper",
-      experience: formatExperience(values.experience),
-      specializations: values.specializations,
-      source: "dashboard",
-      resumeFileName: values.resume?.name,
-    });
+  const onSubmit = async (values: ApplicationFormValues) => {
+    try {
+      await quickApply.mutateAsync({ values, profile, user });
+    } catch (error) {
+      toast.error(
+        getErrorMessage(error, "We couldn’t submit your application."),
+      );
+      return;
+    }
     toast.success("Application submitted successfully.");
     router.push(APPLICATIONS_ROUTE);
   };
@@ -120,7 +194,7 @@ export function ApplicationForm() {
                   <FileUploadButton
                     id="application-resume"
                     label="Upload Resume"
-                    inputLabel="Resume file (PDF, DOC or DOCX, max 5 MB)"
+                    inputLabel="Resume file (PDF, max 5 MB)"
                     accept={RESUME_ACCEPT}
                     appearance="brand"
                     file={field.value}
@@ -362,7 +436,7 @@ export function ApplicationForm() {
             disabled={isSubmitting}
             className="h-[42px] p-4 text-[14px] leading-[1.5] font-semibold"
           >
-            Submit Application
+            {isSubmitting ? "Submitting…" : "Submit Application"}
           </Button>
           <Link
             href={APPLICATIONS_ROUTE}

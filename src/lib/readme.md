@@ -2,17 +2,17 @@
 
 lib/
 ├── api/
-│   ├── trpc.ts
-│   └── client.ts
+│ ├── trpc.ts
+│ └── client.ts
 │
 ├── auth/
-│   ├── auth.server.ts
-│   └── auth.client.ts
+│ ├── auth.server.ts
+│ └── auth.client.ts
 │
 ├── query/
-│   └── queryClient.ts
+│ └── queryClient.ts
 │
 ├── telemetry/
-│   └── sentry.ts
+│ └── sentry.ts
 │
 └── env.ts
