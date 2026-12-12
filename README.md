@@ -99,13 +99,11 @@ and keep state in browser localStorage**; they are replaced in the order below.
 | Skills assessment (hub + form runner)                 | `/dashboard/application`, `…/assessments/[formId]` | **Live** | `GET /applications/forms/published`, `GET /applications/form/:id`, `GET /applications/my/:id`, `POST /applications/save` (autosave), `PATCH /applications/:id/submit` (AI score) |
 | Courses, lessons, quizzes, notes, assignments         | `/dashboard/courses/…` (`[slug]` = course id)   | **Live** | `GET /course/my/all`, `/my/overview`, `GET /course` (browse), `POST /course/:id/enroll`, lesson `complete`, quiz `submit`, `quiz-attempts/me`, lesson `note` (GET/PUT), assignment upload, `submissions/me` |
 | Certificates, badges, PDF download                    | `/dashboard/certificates`, `…/[id]`             | **Live** | `GET /certificate`, `/certificate/:id`, `/certificate/:id/pdf`, `/certificate/badges/me` (auto-issued on course completion) |
-| Certificates                                          | `/dashboard/certificates`                       | Mock     | `GET /certificate`                                                                                                                                                       |
 | Interview requests, contracts, meetings               | `/dashboard/requests`, `…/contracts[/id]`, `…/meetings` | **Live** | `GET /request/my-requests`, `PATCH /request/accept|reject/:id`, `GET /meeting-schedule/my-schedules`, `PATCH …/:id/status`, `GET /engagement[/:id]`, `POST /engagement/:id/sign|decline` (typed signature; DocuSign pending) |
 | Engagements / projects (milestones, deliverables)    | `/dashboard/engagement`, `…/[id]`               | **Live** | `GET /engagement[/:id]`, `PATCH /engagement/:id/milestones/:mid` (status), `/documents?engagementId=` |
-| Engagements                                           | `/dashboard/engagement`                         | Mock     | `GET /engagement`                                                                                                                                                        |
 | Messages (support + project chats, polled)            | `/dashboard/messages`, `…/[support or engagement id]` | **Live** | `GET /engagement/messages/inbox`, `/engagement/inbox/me`, `/engagement/:id/messages` (GET/POST), `PATCH …/messages/read`, `/support/me[/unread|/read]` |
 | Reviews (received, breakdown, 30/90-day + final submit) | `/dashboard/reviews`                          | **Live** | `GET /reviews/me`, `GET /reviews/due`, `POST /reviews` |
-| Dashboard overview                                    | `/dashboard`                                    | Mock     | `GET /dashboard/bookkeeper`                                                                                                                                              |
+| Dashboard overview                                    | `/dashboard`                                    | **Live** | `GET /dashboard/bookkeeper` (+ messages inbox for unread count) |
 
 The full endpoint reference is the backend's `FRONTEND_INTEGRATION_GUIDE.md`.
 
@@ -184,8 +182,7 @@ src/
 ├── features/<feature>/         # api.ts (hooks), components/, types, tests
 │   └── account, auth, onboarding, settings, notifications, applications, profile,
 │       assessments, courses, certificates, interviews, engagement, messages,
-│       reviews, documents                                   ← API-backed
-│       overview                                             ← still mock (P4.12)
+│       reviews, documents, overview                         ← all API-backed
 ├── lib/                        # api, http, backend-session, recaptcha, query-keys, legacy-storage
 ├── store/                      # remaining mock-era zustand stores
 ├── types/                      # next-auth typings, domain.ts (API shapes)
