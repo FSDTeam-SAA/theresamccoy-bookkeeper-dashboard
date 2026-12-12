@@ -104,7 +104,7 @@ and keep state in browser localStorage**; they are replaced in the order below.
 | Engagements / projects (milestones, deliverables)    | `/dashboard/engagement`, `…/[id]`               | **Live** | `GET /engagement[/:id]`, `PATCH /engagement/:id/milestones/:mid` (status), `/documents?engagementId=` |
 | Engagements                                           | `/dashboard/engagement`                         | Mock     | `GET /engagement`                                                                                                                                                        |
 | Messages (support + project chats, polled)            | `/dashboard/messages`, `…/[support or engagement id]` | **Live** | `GET /engagement/messages/inbox`, `/engagement/inbox/me`, `/engagement/:id/messages` (GET/POST), `PATCH …/messages/read`, `/support/me[/unread|/read]` |
-| Reviews                                               | `/dashboard/reviews`                            | Mock     | `GET /reviews/me`                                                                                                                                                        |
+| Reviews (received, breakdown, 30/90-day + final submit) | `/dashboard/reviews`                          | **Live** | `GET /reviews/me`, `GET /reviews/due`, `POST /reviews` |
 | Dashboard overview                                    | `/dashboard`                                    | Mock     | `GET /dashboard/bookkeeper`                                                                                                                                              |
 
 The full endpoint reference is the backend's `FRONTEND_INTEGRATION_GUIDE.md`.
@@ -182,9 +182,10 @@ src/
 │   └── api/auth/[...nextauth]  # NextAuth route (bookkeeper role only)
 ├── components/                 # layout/, shared/ (avatar …), ui/ (shadcn/Radix)
 ├── features/<feature>/         # api.ts (hooks), components/, types, tests
-│   └── account, auth, onboarding, settings, notifications   ← API-backed
-│       overview, profile, applications, assessments, courses, certificates,
-│       reviews                                                      ← still mock
+│   └── account, auth, onboarding, settings, notifications, applications, profile,
+│       assessments, courses, certificates, interviews, engagement, messages,
+│       reviews, documents                                   ← API-backed
+│       overview                                             ← still mock (P4.12)
 ├── lib/                        # api, http, backend-session, recaptcha, query-keys, legacy-storage
 ├── store/                      # remaining mock-era zustand stores
 ├── types/                      # next-auth typings, domain.ts (API shapes)
