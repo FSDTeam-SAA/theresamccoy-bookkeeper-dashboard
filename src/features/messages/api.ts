@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useCurrentUser } from "@/features/account/api";
 import { api } from "@/lib/api";
 import { fullName } from "@/lib/format";
-import { getData, sendData } from "@/lib/http";
-import { SUPPORT_ID } from "./constants";
+import { documentKeys, UPLOAD_TIMEOUT_MS } from "@/features/documents/api";
+import { getData, sendData, toFormData } from "@/lib/http";
+import { useRealtimeConnected } from "@/lib/realtime-status";
+import { PAGE_SIZE, SUPPORT_ID } from "./constants";
 import type {
+  ApiAttachment,
   ApiInbox,
   ApiMessage,
   ApiUnread,
@@ -16,9 +19,13 @@ import type {
   Message,
 } from "./types";
 
-/** No websocket yet: poll, and only while the tab is visible. */
-const THREAD_POLL_MS = 5_000;
-const INBOX_POLL_MS = 30_000;
+/**
+ * Without the socket: poll, and only while the tab is visible. While it is
+ * connected, pushes drive refetches and polling is a slow safety net.
+ */
+export const THREAD_POLL_MS = 5_000;
+export const INBOX_POLL_MS = 30_000;
+export const POLL_CONNECTED_MS = 60_000;
 
 export const messageKeys = {
   all: ["messages"] as const,
@@ -28,6 +35,9 @@ export const messageKeys = {
   thread: (id: string) => ["messages", "thread", id] as const,
 };
 
+const previewText = (m: ApiMessage) =>
+  m.text || (m.attachments?.length ? "Sent an attachment" : "");
+
 const senderOf = (m: ApiMessage) =>
   typeof m.senderId === "object" ? m.senderId._id : String(m.senderId);
 
@@ -35,9 +45,10 @@ export function useConversations() {
   const { status } = useSession();
   const enabled = status === "authenticated";
   const me = useCurrentUser().data?._id;
+  const connected = useRealtimeConnected();
   const opts = {
     enabled,
-    refetchInterval: INBOX_POLL_MS,
+    refetchInterval: connected ? POLL_CONNECTED_MS : INBOX_POLL_MS,
     refetchIntervalInBackground: false,
   } as const;
   const inbox = useQuery({
@@ -71,7 +82,7 @@ export function useConversations() {
         unread: supportUnread.data?.unreadCount ?? 0,
         last: support
           ? {
-              text: support.text,
+              text: previewText(support),
               at: support.createdAt,
               mine: !support.fromAdmin,
             }
@@ -89,7 +100,11 @@ export function useConversations() {
         picture: other?.profilePicture,
         unread: counts.get(String(e.engagementId)) ?? 0,
         last: last
-          ? { text: last.text, at: last.createdAt, mine: senderOf(last) === me }
+          ? {
+              text: previewText(last),
+              at: last.createdAt,
+              mine: senderOf(last) === me,
+            }
           : undefined,
       });
     }
@@ -105,23 +120,63 @@ const threadUrl = (id: string) =>
 export function useThread(id: string) {
   const { status } = useSession();
   const me = useCurrentUser().data?._id;
+  const connected = useRealtimeConnected();
   const query = useQuery({
     queryKey: messageKeys.thread(id),
     queryFn: () => getData<ApiMessage[]>(threadUrl(id)),
     enabled: status === "authenticated",
-    refetchInterval: THREAD_POLL_MS,
+    refetchInterval: connected ? POLL_CONNECTED_MS : THREAD_POLL_MS,
     refetchIntervalInBackground: false,
   });
+  /** Pages fetched with `?before=`, newest first; kept outside the polled query. */
+  const [older, setOlder] = useState<ApiMessage[]>([]);
+  const [exhausted, setExhausted] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<unknown>(null);
+
   const raw = query.data;
+  /** Newest first, de-duplicated (a refetch window can overlap loaded pages). */
+  const all = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(raw ?? []), ...older].filter((m) => {
+      if (seen.has(m._id)) return false;
+      seen.add(m._id);
+      return true;
+    });
+  }, [raw, older]);
+  const hasMore =
+    !exhausted && (older.length > 0 || (raw?.length ?? 0) >= PAGE_SIZE);
+
+  const loadOlder = useCallback(async () => {
+    const oldest = all[all.length - 1];
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const page = await getData<ApiMessage[]>(threadUrl(id), {
+        params: { before: oldest._id },
+      });
+      setOlder((prev) => [...prev, ...page]);
+      if (page.length < PAGE_SIZE) setExhausted(true);
+    } catch (error) {
+      setOlderError(error);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [all, id, loadingOlder]);
+
   const messages = useMemo<Message[]>(
     () =>
-      [...(raw ?? [])].reverse().map((m) => ({
+      [...all].reverse().map((m) => ({
         id: m._id,
         text: m.text,
         at: m.createdAt,
         mine: id === SUPPORT_ID ? !m.fromAdmin : senderOf(m) === me,
+        attachments: (m.attachments ?? []).filter(
+          (a): a is ApiAttachment => typeof a === "object" && a !== null,
+        ),
       })),
-    [raw, id, me],
+    [all, id, me],
   );
   /** Newest message from the other side that I haven't marked read. */
   const newestUnread = useMemo(
@@ -132,20 +187,56 @@ export function useThread(id: string) {
       ),
     [raw, id, me],
   );
-  return { query, messages, newestUnreadId: newestUnread?._id };
+  return {
+    query,
+    messages,
+    newestUnreadId: newestUnread?._id,
+    hasMore,
+    loadOlder,
+    loadingOlder,
+    olderError,
+  };
+}
+
+/** Files a message shares must be filed under the same engagement. */
+export async function uploadMessageFile(
+  engagementId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+) {
+  const doc = await sendData<{ _id: string }>(
+    "post",
+    "/documents",
+    toFormData({ category: "other", engagementId }, { file }),
+    {
+      timeout: UPLOAD_TIMEOUT_MS,
+      onUploadProgress: (e) => {
+        if (e.total) onProgress?.(Math.round((e.loaded / e.total) * 100));
+      },
+    },
+  );
+  return doc._id;
 }
 
 export function useSendMessage(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) =>
+    mutationFn: ({
+      text,
+      attachments,
+    }: {
+      text: string;
+      attachments?: string[];
+    }) =>
       sendData<ApiMessage>(
         "post",
         id === SUPPORT_ID ? "/support/me" : `/engagement/${id}/messages`,
-        { text },
+        attachments?.length ? { text, attachments } : { text },
       ),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: messageKeys.all }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: documentKeys.all });
+      return queryClient.invalidateQueries({ queryKey: messageKeys.all });
+    },
   });
 }
 

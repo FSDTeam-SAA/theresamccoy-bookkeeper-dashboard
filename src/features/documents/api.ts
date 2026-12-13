@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { getPage, sendData, toFormData, type ListParams } from "@/lib/http";
 import type { DocumentCategory, VaultDocument } from "./types";
 
-const UPLOAD_TIMEOUT_MS = 60_000;
+export const UPLOAD_TIMEOUT_MS = 60_000;
 
 export type DocumentParams = ListParams & {
   category?: string;
@@ -77,7 +77,11 @@ export function useDeleteDocument() {
 }
 
 /** Files are private: fetch through the authenticated API, then save the blob. */
-export async function downloadDocument(doc: VaultDocument) {
+export async function downloadDocument(
+  doc: Pick<VaultDocument, "_id" | "title"> & {
+    latest?: { originalName: string };
+  },
+) {
   const { data } = await api.get<Blob>(`/documents/${doc._id}/download`, {
     responseType: "blob",
     timeout: UPLOAD_TIMEOUT_MS,

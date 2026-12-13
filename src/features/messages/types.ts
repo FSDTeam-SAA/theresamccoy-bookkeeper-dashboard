@@ -7,6 +7,15 @@ export type ApiUserRef = {
   profilePicture?: string;
 };
 
+/** A file shared in a message; downloads go through `GET /documents/:id/download`. */
+export type ApiAttachment = {
+  _id: string;
+  title: string;
+  originalName?: string;
+  mime?: string;
+  size?: number;
+};
+
 export type ApiMessage = {
   _id: string;
   text: string;
@@ -15,6 +24,8 @@ export type ApiMessage = {
   fromAdmin?: boolean;
   readAt?: string;
   createdAt: string;
+  /** Engagement messages only; the inbox preview may carry raw ids. */
+  attachments?: ApiAttachment[];
 };
 
 export type ApiInbox = {
@@ -30,7 +41,13 @@ export type ApiInbox = {
 
 export type ApiUnread = { engagement: { _id: string }; unreadCount: number }[];
 
-export type Message = { id: string; mine: boolean; text: string; at: string };
+export type Message = {
+  id: string;
+  mine: boolean;
+  text: string;
+  at: string;
+  attachments: ApiAttachment[];
+};
 
 export type Conversation = {
   id: string;
