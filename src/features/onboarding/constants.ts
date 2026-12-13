@@ -14,8 +14,8 @@ export const APPLY_STEPS = [
 
 export type ApplyStepKey = (typeof APPLY_STEPS)[number]["key"];
 
-export const ASSESSMENT_HREF =
-  "/dashboard/application/assessments/core-bookkeeping-fundamentals";
+// The assessment route takes a form id, not a slug; the hub lists the forms.
+export const ASSESSMENT_HREF = "/dashboard/application";
 export const SUBMISSIONS_HREF = "/dashboard/application/submissions";
 
 // The API only accepts PDF documents (Word files are rejected by the upload filter).
