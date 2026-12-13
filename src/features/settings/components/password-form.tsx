@@ -86,7 +86,7 @@ export function PasswordForm() {
   return (
     <section aria-labelledby="password-settings-title" className={settingsCard}>
       <Form {...form}>
-        <form
+        <form method="post"
           noValidate
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-10"
