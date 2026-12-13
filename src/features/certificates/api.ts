@@ -1,9 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/api";
-import { getData, getPage } from "@/lib/http";
+import { getData, getPage, sendData } from "@/lib/http";
 import type { Badge, Certificate } from "./types";
 
 export const certificateKeys = {
@@ -46,6 +46,21 @@ export function useBadges() {
     queryKey: certificateKeys.badges,
     queryFn: () => getData<Badge[]>("/certificate/badges/me"),
     enabled,
+  });
+}
+
+/** Starts a renewal: resets the learner's progress for the course. */
+export function useRenewCertificate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      sendData<{ courseId: string }>("post", `/certificate/${id}/renew`),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: certificateKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["courses"] }),
+        queryClient.invalidateQueries({ queryKey: ["tracks"] }),
+      ]),
   });
 }
 

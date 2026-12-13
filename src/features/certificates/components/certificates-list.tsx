@@ -9,6 +9,10 @@ import { cn } from "@/lib/utils";
 import { useBadges, useCertificates } from "../api";
 import { CERTIFICATE_ICONS, certificateHref } from "../constants";
 import type { Certificate } from "../types";
+import {
+  CertificateStatusBadge,
+  RenewCertificateButton,
+} from "./certificate-status";
 import { DownloadPdfButton } from "./download-pdf-button";
 
 const divider = "sm:border-r-[0.5px] sm:border-[#787878]";
@@ -59,6 +63,7 @@ function CertificateCard({ certificate }: { certificate: Certificate }) {
           <p className="text-[16px] leading-[1.2] text-[#6a6a6a]">
             Earned {formatDate(certificate.issueDate)}
           </p>
+          <CertificateStatusBadge certificate={certificate} />
         </div>
         <Detail
           label="Issued"
@@ -101,6 +106,10 @@ function CertificateCard({ certificate }: { certificate: Certificate }) {
             variant="brand-outline"
             certificate={certificate}
             className="sm:w-[211px]"
+          />
+          <RenewCertificateButton
+            certificate={certificate}
+            className="h-11 rounded-[8px] px-8 text-[16px] font-normal sm:w-[211px]"
           />
         </div>
       </div>

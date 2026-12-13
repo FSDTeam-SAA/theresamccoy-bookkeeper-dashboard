@@ -9,13 +9,17 @@ import type { Certificate } from "./types";
 jest.mock("next-auth/react", () => ({
   useSession: () => ({ status: "authenticated" }),
 }));
+const push = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 jest.mock("sonner", () => ({ toast: { error: jest.fn() } }));
 jest.mock("@/lib/api", () => ({ api: { get: jest.fn() } }));
 jest.mock("@/lib/http", () => ({
   ...jest.requireActual("@/lib/http"),
   getData: jest.fn(),
   getPage: jest.fn(),
+  sendData: jest.fn(),
 }));
+const sendData = jest.mocked(http.sendData);
 const getData = jest.mocked(http.getData);
 const getPage = jest.mocked(http.getPage);
 
@@ -110,5 +114,77 @@ describe("CertificateDetail", () => {
     getData.mockRejectedValueOnce(new Error("nope"));
     wrap(<CertificateDetail id="zzz" />);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
+const listOf = (...certs: Certificate[]) =>
+  getPage.mockResolvedValue({
+    data: certs,
+    meta: { page: 1, limit: 50, total: certs.length },
+  });
+const renewButton = /^Renew certificate/;
+const confirmButton = /Restart course and renew/;
+
+describe("certificate status and renewal", () => {
+  beforeEach(() => getData.mockResolvedValue([] as never));
+
+  it("shows Never expires, Valid until, Expiring and Expired badges", async () => {
+    listOf(
+      { ...cert, _id: "a", courseId: { name: "A" } },
+      { ...cert, _id: "b", courseId: { name: "B" }, expiresAt: inDays(200) },
+      { ...cert, _id: "c", courseId: { name: "C" }, expiresAt: inDays(30) },
+      { ...cert, _id: "d", courseId: { name: "D" }, expiresAt: inDays(-3) },
+    );
+    wrap(<CertificatesList />);
+    expect(await screen.findByText("Never expires")).toBeInTheDocument();
+    expect(screen.getByText(/^Valid until /)).toBeInTheDocument();
+    expect(screen.getByText(/^Expiring /)).toBeInTheDocument();
+    expect(screen.getByText(/^Expired /)).toBeInTheDocument();
+    // Renew only when expiring or expired.
+    expect(screen.getAllByRole("button", { name: renewButton })).toHaveLength(
+      2,
+    );
+  });
+
+  it("confirms, renews and routes to the course", async () => {
+    listOf({ ...cert, expiresAt: inDays(10) });
+    sendData.mockResolvedValue({ courseId: "c9" } as never);
+    wrap(<CertificatesList />);
+    fireEvent.click(await screen.findByRole("button", { name: renewButton }));
+    expect(
+      await screen.findByText(/restarts your progress/),
+    ).toBeInTheDocument();
+    expect(sendData).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: confirmButton }));
+    await waitFor(() =>
+      expect(sendData).toHaveBeenCalledWith("post", "/certificate/k1/renew"),
+    );
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/courses/c9"),
+    );
+  });
+
+  it("shows the server's 409 when renewal is not open yet", async () => {
+    listOf({ ...cert, expiresAt: inDays(10) });
+    sendData.mockRejectedValue(
+      Object.assign(new Error("x"), {
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            message: "Renewal opens 60 days before the certificate expires",
+          },
+        },
+      }),
+    );
+    wrap(<CertificatesList />);
+    fireEvent.click(await screen.findByRole("button", { name: renewButton }));
+    fireEvent.click(screen.getByRole("button", { name: confirmButton }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Renewal opens 60 days/,
+    );
+    expect(push).not.toHaveBeenCalled();
   });
 });

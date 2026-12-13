@@ -6,6 +6,10 @@ import { formatDate } from "@/lib/format";
 import { holderName } from "../api";
 import { CERTIFICATES_HREF, CERTIFICATE_ICONS } from "../constants";
 import type { Certificate } from "../types";
+import {
+  CertificateStatusBadge,
+  RenewCertificateButton,
+} from "./certificate-status";
 import { DownloadPdfButton } from "./download-pdf-button";
 
 /**
@@ -58,6 +62,7 @@ export function CertificateViewer({
               <span>Instructor: {certificate.courseId.instructor}</span>
             ) : null}
           </figcaption>
+          <CertificateStatusBadge certificate={certificate} />
         </figure>
 
         <div className="flex w-full flex-col justify-center gap-2 sm:flex-row">
@@ -78,6 +83,10 @@ export function CertificateViewer({
             variant="brand"
             certificate={certificate}
             className="sm:w-[211px]"
+          />
+          <RenewCertificateButton
+            certificate={certificate}
+            className="h-11 rounded-[8px] px-8 text-[16px] font-normal sm:w-[211px]"
           />
         </div>
       </div>
