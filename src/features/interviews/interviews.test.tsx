@@ -11,7 +11,11 @@ const push = jest.fn();
 jest.mock("next-auth/react", () => ({
   useSession: () => ({ status: "authenticated" }),
 }));
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/dashboard/requests/contracts/e1",
+}));
 jest.mock("sonner", () => ({
   toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn() }),
 }));
@@ -132,6 +136,28 @@ describe("ContractDetail", () => {
         accepted: true,
       }),
     );
+  });
+
+  it("offers DocuSign instead of the typed name when the API says it is live", async () => {
+    getData.mockImplementation((async (path: string) =>
+      path === "/engagement/signing-mode"
+        ? { method: "docusign" }
+        : contract()) as never);
+    wrap(<ContractDetail id="e1" />);
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Review and sign with DocuSign",
+      }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByLabelText(/Type your full legal name/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sign and accept" }),
+    ).not.toBeInTheDocument();
+    // Declining stays available.
+    expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
   });
 
   it("shows the server's message if signing is refused", async () => {

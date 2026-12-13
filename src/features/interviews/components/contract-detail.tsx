@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button";
 import { formatCents, formatDate } from "@/lib/format";
 import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
+import { useSigningMode } from "@/features/docusign/api";
+import {
+  DocusignReturnNotice,
+  DocusignSignButton,
+} from "@/features/docusign/docusign-ui";
 import { useDeclineContract, useEngagement, useSignContract } from "../api";
 import { CONTRACTS_HREF, ICONS } from "../constants";
 import { ENGAGEMENT_STATUS, engagementClient } from "../mappers";
@@ -26,9 +31,13 @@ const cardTitle =
 
 const safeUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : null);
 
+const docusignButton =
+  "inline-flex h-[50px] cursor-pointer items-center justify-center rounded-[8px] bg-brand-800 px-6 text-[16px] font-normal text-white hover:bg-brand-900 disabled:opacity-50 sm:w-[280px]";
+
 /**
- * Typed-signature signing (`POST /engagement/:id/sign`). DocuSign embedded
- * signing replaces this once the DocuSign module is configured.
+ * Signing: with DocuSign on (`GET /engagement/signing-mode`) the bookkeeper
+ * signs in an embedded DocuSign session; otherwise they type their name
+ * (`POST /engagement/:id/sign`).
  */
 function SignatureActions({
   contract,
@@ -47,6 +56,7 @@ function SignatureActions({
   const [reason, setReason] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const docusign = useSigningMode().data?.method === "docusign";
 
   if (contract.status !== "contacted") {
     const status = ENGAGEMENT_STATUS[contract.status];
@@ -93,28 +103,40 @@ function SignatureActions({
       <h2 id="sign-title" className={cardTitle}>
         Sign this contract
       </h2>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={nameId} className="text-[14px] text-[#6a6a6a]">
-          Type your full legal name as your signature
-        </label>
-        <input
-          id={nameId}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="name"
-          className="h-11 rounded-[8px] border border-[#e6e7e6] bg-mist px-3 text-[16px] outline-none focus:border-brand-800"
-        />
-      </div>
-      <label htmlFor={agreeId} className="flex items-start gap-2 text-[15px]">
-        <input
-          id={agreeId}
-          type="checkbox"
-          checked={agreed}
-          onChange={(e) => setAgreed(e.target.checked)}
-          className="mt-1"
-        />
-        I have read and agree to the terms of this contract.
-      </label>
+      {docusign ? (
+        <p className="text-[15px] text-[#6a6a6a]">
+          You will review the contract and sign it electronically in DocuSign.
+          You will come straight back here afterwards.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={nameId} className="text-[14px] text-[#6a6a6a]">
+              Type your full legal name as your signature
+            </label>
+            <input
+              id={nameId}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
+              className="h-11 rounded-[8px] border border-[#e6e7e6] bg-mist px-3 text-[16px] outline-none focus:border-brand-800"
+            />
+          </div>
+          <label
+            htmlFor={agreeId}
+            className="flex items-start gap-2 text-[15px]"
+          >
+            <input
+              id={agreeId}
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-1"
+            />
+            I have read and agree to the terms of this contract.
+          </label>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-[14px] text-[#b91c1c]">
           {error}
@@ -133,15 +155,22 @@ function SignatureActions({
         >
           Decline
         </Button>
-        <Button
-          type="button"
-          variant="brand"
-          disabled={!agreed || name.trim().length < 2 || sign.isPending}
-          onClick={() => void onSign()}
-          className="h-[50px] rounded-[8px] px-6 text-[16px] font-normal sm:w-[240px]"
-        >
-          {sign.isPending ? "Signing…" : "Sign and accept"}
-        </Button>
+        {docusign ? (
+          <DocusignSignButton
+            engagementId={contract._id}
+            className={docusignButton}
+          />
+        ) : (
+          <Button
+            type="button"
+            variant="brand"
+            disabled={!agreed || name.trim().length < 2 || sign.isPending}
+            onClick={() => void onSign()}
+            className="h-[50px] rounded-[8px] px-6 text-[16px] font-normal sm:w-[240px]"
+          >
+            {sign.isPending ? "Signing…" : "Sign and accept"}
+          </Button>
+        )}
       </div>
       <ConfirmDialog
         open={confirmOpen}
@@ -349,6 +378,10 @@ export function ContractDetail({ id }: { id: string }) {
         </div>
       </div>
 
+      <DocusignReturnNotice
+        engagementId={contract._id}
+        onSynced={() => undefined}
+      />
       <SignatureActions contract={contract} client={client} />
     </div>
   );
