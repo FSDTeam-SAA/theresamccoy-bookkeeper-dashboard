@@ -43,3 +43,27 @@ export const formatMinutes = (minutes: number) =>
 
 export const capitalize = (text: string) =>
   text ? text[0].toUpperCase() + text.slice(1) : text;
+
+const EMBED_HOSTS = new Set(["www.youtube-nocookie.com", "player.vimeo.com"]);
+
+/** `videoEmbedUrl` only when it is https on an allowed embed host (matches the CSP). */
+export function safeEmbedUrl(url?: string | null) {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && EMBED_HOSTS.has(parsed.hostname)
+      ? parsed.toString()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Resource links open only when https. */
+export const isHttps = (url?: string | null) => {
+  try {
+    return !!url && new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+};

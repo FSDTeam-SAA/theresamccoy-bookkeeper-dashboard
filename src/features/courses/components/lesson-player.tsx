@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/http";
+import { Markdown } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import {
   useCompleteLesson,
@@ -14,7 +15,7 @@ import {
 } from "../api";
 import { assignmentHref, courseHref, lessonHref } from "../constants";
 import type { ApiLesson, LessonStatus, MyCourse } from "../types";
-import { findLesson, lessonStatus } from "../utils";
+import { findLesson, isHttps, lessonStatus, safeEmbedUrl } from "../utils";
 import { CourseGate } from "./course-gate";
 import { Pill } from "./course-ui";
 
@@ -188,6 +189,13 @@ function Inner({ course, lessonId }: { course: MyCourse; lessonId: string }) {
   const pill = statusPill[status];
   const order = course.modules.flatMap((m) => m.lessons);
   const next = order[order.findIndex((l) => l._id === lessonId) + 1];
+  const embedUrl = safeEmbedUrl(lesson.videoEmbedUrl);
+  const links = [
+    ...(lesson.resources ?? []).filter((r) => isHttps(r.url)),
+    ...(isHttps(lesson.resource)
+      ? [{ name: "Lesson attachment", url: lesson.resource as string }]
+      : []),
+  ];
 
   const onComplete = async () => {
     setError(null);
@@ -212,6 +220,17 @@ function Inner({ course, lessonId }: { course: MyCourse; lessonId: string }) {
             poster={lesson.thumbnail}
             src={lesson.video}
             className="max-h-[555px] w-full"
+          />
+        ) : embedUrl ? (
+          <iframe
+            key={embedUrl}
+            src={embedUrl}
+            title={`${lesson.name} video`}
+            allow="fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            loading="lazy"
+            className="aspect-video w-full border-0"
           />
         ) : (
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
@@ -247,6 +266,47 @@ function Inner({ course, lessonId }: { course: MyCourse; lessonId: string }) {
             </div>
             <Pill tone={pill.tone}>{pill.label}</Pill>
           </section>
+
+          {lesson.body?.trim() && (
+            <section
+              aria-label="Lesson content"
+              className={cn(panel, "p-4 sm:p-6")}
+            >
+              <Markdown
+                source={lesson.body}
+                className="prose max-w-none text-ink"
+              />
+            </section>
+          )}
+
+          {links.length > 0 && (
+            <section
+              aria-labelledby="lesson-resources"
+              className={cn(panel, "flex flex-col gap-3 p-4 sm:p-6")}
+            >
+              <h2
+                id="lesson-resources"
+                className="text-[18px] font-semibold text-ink"
+              >
+                Lesson resources
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {links.map((r) => (
+                  <li key={`${r.name}-${r.url}`}>
+                    <a
+                      href={r.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[15px] font-medium text-brand-900 underline underline-offset-4"
+                    >
+                      {r.name}
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {lesson.quizzes.length > 0 && (
             <Quiz course={course} lesson={lesson} />
