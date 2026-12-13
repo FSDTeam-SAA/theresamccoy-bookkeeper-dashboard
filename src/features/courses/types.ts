@@ -69,6 +69,16 @@ export type QuizAttempt = {
   createdAt: string;
 };
 
+/** Per-question marks returned only by the submit call (not stored attempts). */
+export type QuizQuestionResult = {
+  quizId: string;
+  correct: boolean;
+  /** Present only once the attempt passed. */
+  correctAnswer?: string;
+};
+
+export type QuizSubmitResult = QuizAttempt & { results?: QuizQuestionResult[] };
+
 export type AssignmentSubmission = {
   _id: string;
   lessonId: string;

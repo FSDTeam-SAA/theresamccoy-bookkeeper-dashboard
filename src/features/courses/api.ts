@@ -11,6 +11,7 @@ import type {
   LessonNote,
   MyCourse,
   QuizAttempt,
+  QuizSubmitResult,
 } from "./types";
 
 const UPLOAD_TIMEOUT_MS = 60_000;
@@ -98,7 +99,7 @@ export function useSubmitQuiz(courseId: string, lessonId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (answers: { quizId: string; answer: string }[]) =>
-      sendData<QuizAttempt>(
+      sendData<QuizSubmitResult>(
         "post",
         `/course/${courseId}/lesson/${lessonId}/quiz/submit`,
         { answers },

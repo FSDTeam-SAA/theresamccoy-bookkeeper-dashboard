@@ -156,6 +156,25 @@ describe("LessonPlayer", () => {
     );
   });
 
+  it("marks each answer right or wrong after submitting", async () => {
+    sendData.mockResolvedValue({
+      _id: "a",
+      lessonId: "l1",
+      score: 0,
+      passed: false,
+      correctAnswers: 0,
+      totalQuestions: 1,
+      results: [{ quizId: "z1", correct: false }],
+    });
+    wrap(<LessonPlayer courseId="c1" lessonId="l1" />);
+    fireEvent.click(await screen.findByLabelText("Right"));
+    fireEvent.click(screen.getByRole("button", { name: /submit quiz/i }));
+    expect(await screen.findByText("Incorrect")).toBeInTheDocument();
+    // Changing the answer hides the stale mark.
+    fireEvent.click(screen.getByLabelText("Left"));
+    expect(screen.queryByText("Incorrect")).not.toBeInTheDocument();
+  });
+
   it("marks the lesson complete and shows the server's rule when it refuses", async () => {
     sendData.mockRejectedValue(
       Object.assign(new Error("x"), {

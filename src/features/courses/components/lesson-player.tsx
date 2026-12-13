@@ -82,6 +82,11 @@ function Quiz({ course, lesson }: { course: MyCourse; lesson: ApiLesson }) {
   const passed = mine.some((a) => a.passed);
   const last = submit.data ?? mine[0];
   const complete = lesson.quizzes.every((q) => answers[q._id]);
+  // Marks for the attempt just submitted; cleared once an answer changes.
+  const [showMarks, setShowMarks] = useState(false);
+  const marks = new Map(
+    showMarks ? (submit.data?.results ?? []).map((r) => [r.quizId, r]) : [],
+  );
 
   const onSubmit = async () => {
     setError(null);
@@ -89,6 +94,7 @@ function Quiz({ course, lesson }: { course: MyCourse; lesson: ApiLesson }) {
       await submit.mutateAsync(
         lesson.quizzes.map((q) => ({ quizId: q._id, answer: answers[q._id] })),
       );
+      setShowMarks(true);
     } catch (e) {
       setError(getErrorMessage(e, "Could not submit the quiz."));
     }
@@ -106,24 +112,43 @@ function Quiz({ course, lesson }: { course: MyCourse; lesson: ApiLesson }) {
       <p className="text-[14px] text-[#6a6a6a]">
         Score 80% or more to pass. You can retry as often as you need.
       </p>
-      {lesson.quizzes.map((q, i) => (
-        <fieldset key={q._id} className="flex flex-col gap-2">
-          <legend className="text-[16px] font-medium text-ink">
-            {i + 1}. {q.question}
-          </legend>
-          {q.options.map((o) => (
-            <label key={o} className="flex items-center gap-2 text-[15px]">
-              <input
-                type="radio"
-                name={`quiz-${q._id}`}
-                checked={answers[q._id] === o}
-                onChange={() => setAnswers((a) => ({ ...a, [q._id]: o }))}
-              />
-              {o}
-            </label>
-          ))}
-        </fieldset>
-      ))}
+      {lesson.quizzes.map((q, i) => {
+        const mark = marks.get(q._id);
+        return (
+          <fieldset key={q._id} className="flex flex-col gap-2">
+            <legend className="text-[16px] font-medium text-ink">
+              {i + 1}. {q.question}
+            </legend>
+            {q.options.map((o) => (
+              <label key={o} className="flex items-center gap-2 text-[15px]">
+                <input
+                  type="radio"
+                  name={`quiz-${q._id}`}
+                  checked={answers[q._id] === o}
+                  onChange={() => {
+                    setAnswers((a) => ({ ...a, [q._id]: o }));
+                    setShowMarks(false);
+                  }}
+                />
+                {o}
+              </label>
+            ))}
+            {mark && (
+              <p
+                className={cn(
+                  "text-[14px]",
+                  mark.correct ? "text-green-700" : "text-red-600",
+                )}
+              >
+                {mark.correct ? "Correct" : "Incorrect"}
+                {!mark.correct && mark.correctAnswer
+                  ? ` — the answer is “${mark.correctAnswer}”`
+                  : ""}
+              </p>
+            )}
+          </fieldset>
+        );
+      })}
       {error && (
         <p role="alert" className="text-[14px] text-red-600">
           {error}
