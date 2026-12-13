@@ -6,7 +6,9 @@ import { api } from "@/lib/api";
 import { getData, getPage, sendData, toFormData } from "@/lib/http";
 import type {
   AssignmentSubmission,
+  CheckoutIntent,
   CourseSummary,
+  Enrollment,
   LearningOverview,
   LessonNote,
   MyCourse,
@@ -74,6 +76,34 @@ export function useEnroll() {
         queryClient.invalidateQueries({ queryKey: courseKeys.catalog }),
       ]),
   });
+}
+
+/** Creates the Stripe PaymentIntent for a paid course. */
+export function useCourseCheckout() {
+  return useMutation({
+    mutationFn: (courseId: string) =>
+      sendData<CheckoutIntent>("post", `/course/${courseId}/checkout`),
+  });
+}
+
+/** Whether the webhook has created my enrolment for `courseId` yet. */
+export async function isEnrolled(courseId: string) {
+  const enrollments = await getData<Enrollment[]>("/course/enrollments/me");
+  return (enrollments ?? []).some(
+    (e) =>
+      (typeof e.courseId === "object" ? e.courseId?._id : e.courseId) ===
+      courseId,
+  );
+}
+
+/** Refreshes everything that depends on my enrolments. */
+export function useRefreshCourses() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      refreshProgress(queryClient),
+      queryClient.invalidateQueries({ queryKey: courseKeys.catalog }),
+    ]);
 }
 
 export function useCompleteLesson(courseId: string) {

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { MaskIcon } from "@/components/layout/mask-icon";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/format";
 import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import {
@@ -24,6 +25,7 @@ import {
 } from "../constants";
 import type { CourseSummary, MyCourse } from "../types";
 import { capitalize, formatMinutes } from "../utils";
+import { CourseCheckoutDialog } from "./course-checkout-dialog";
 import { Pill, ProgressBar } from "./course-ui";
 
 const statCard =
@@ -216,6 +218,7 @@ function AvailableCourses({ enrolledIds }: { enrolledIds: Set<string> }) {
   const catalog = useCatalog();
   const enroll = useEnroll();
   const [error, setError] = useState<string | null>(null);
+  const [buying, setBuying] = useState<CourseSummary | null>(null);
   const available = (catalog.data ?? []).filter((c) => !enrolledIds.has(c._id));
   if (!available.length) return null;
 
@@ -263,19 +266,31 @@ function AvailableCourses({ enrolledIds }: { enrolledIds: Set<string> }) {
                 </p>
               )}
             </div>
-            <Button
-              variant="brand-outline"
-              className={cn(outlineButton, "h-11 w-full sm:w-[211px]")}
-              disabled={enroll.isPending}
-              onClick={() => void onEnroll(course)}
-            >
-              {course.price > 0
-                ? `Enroll · $${course.price}`
-                : "Enroll for free"}
-            </Button>
+            {course.price > 0 ? (
+              <Button
+                variant="brand"
+                className={cn(outlineButton, "h-11 w-full sm:w-[211px]")}
+                aria-label={`Buy ${course.name} for ${formatCurrency(course.price)}`}
+                onClick={() => setBuying(course)}
+              >
+                Buy · {formatCurrency(course.price)}
+              </Button>
+            ) : (
+              <Button
+                variant="brand-outline"
+                className={cn(outlineButton, "h-11 w-full sm:w-[211px]")}
+                disabled={enroll.isPending}
+                onClick={() => void onEnroll(course)}
+              >
+                Enroll for free
+              </Button>
+            )}
           </li>
         ))}
       </ul>
+      {buying && (
+        <CourseCheckoutDialog course={buying} onClose={() => setBuying(null)} />
+      )}
     </section>
   );
 }

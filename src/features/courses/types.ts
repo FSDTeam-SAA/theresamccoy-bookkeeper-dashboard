@@ -11,6 +11,11 @@ export type ApiLesson = {
   durationMinutes: number;
   video?: string;
   resource?: string;
+  /** Lesson text, Markdown (render with `@/lib/markdown`, never as HTML). */
+  body?: string;
+  /** The pasted YouTube/Vimeo link; players must iframe `videoEmbedUrl` only. */
+  videoUrl?: string;
+  videoEmbedUrl?: string;
   resources: { name: string; url: string }[];
   thumbnail?: string;
   quizzes: ApiQuiz[];
@@ -29,6 +34,19 @@ export type CourseSummary = {
   level: string;
   instructor?: string;
   photo?: string;
+};
+
+/** `POST /course/:id/checkout` (paid courses). */
+export type CheckoutIntent = {
+  clientSecret: string;
+  paymentIntentId: string;
+  amount: number;
+};
+
+/** `GET /course/enrollments/me` item; `courseId` is populated or a bare id. */
+export type Enrollment = {
+  _id: string;
+  courseId: string | { _id: string };
 };
 
 /** An enrolled course (`GET /course/my/all`): full syllabus plus progress. */

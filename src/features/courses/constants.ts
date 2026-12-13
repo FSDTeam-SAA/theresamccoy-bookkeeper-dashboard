@@ -64,3 +64,7 @@ export const UPLOAD_ACCEPT =
   ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg";
 export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 export const CERTIFICATES_HREF = "/dashboard/certificates";
+
+/** Paid-course checkout polls for the webhook-created enrolment. */
+export const ENROLL_POLL_INTERVAL_MS = 2_000;
+export const ENROLL_POLL_TIMEOUT_MS = 30_000;

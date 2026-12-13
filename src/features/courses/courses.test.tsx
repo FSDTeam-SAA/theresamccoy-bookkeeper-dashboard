@@ -93,13 +93,16 @@ beforeEach(() => {
     return [] as never;
   });
   getPage.mockResolvedValue({
-    data: [{ _id: "c2", name: "Payroll Basics", price: 25, level: "advanced" }],
-    meta: { page: 1, limit: 50, total: 1 },
+    data: [
+      { _id: "c2", name: "Payroll Basics", price: 25, level: "advanced" },
+      { _id: "c3", name: "Intro to Tax", price: 0, level: "beginner" },
+    ],
+    meta: { page: 1, limit: 50, total: 2 },
   });
 });
 
 describe("CoursesOverview", () => {
-  it("shows progress, the continue link and enrolls in an available course", async () => {
+  it("shows progress, the continue link and enrolls in a free course; paid courses show Buy", async () => {
     sendData.mockResolvedValue({});
     wrap(<CoursesOverview />);
     expect(
@@ -108,11 +111,17 @@ describe("CoursesOverview", () => {
     expect(
       screen.getByRole("link", { name: /Continue Learning — QuickBooks/ }),
     ).toHaveAttribute("href", "/dashboard/courses/c1/lessons/l1");
+    expect(
+      await screen.findByRole("button", {
+        name: /Buy Payroll Basics for \$25/,
+      }),
+    ).toHaveTextContent("Buy · $25");
+    expect(screen.queryByRole("button", { name: /Enroll · / })).toBeNull();
     fireEvent.click(
-      await screen.findByRole("button", { name: /Enroll · \$25/ }),
+      await screen.findByRole("button", { name: /Enroll for free/ }),
     );
     await waitFor(() =>
-      expect(sendData).toHaveBeenCalledWith("post", "/course/c2/enroll"),
+      expect(sendData).toHaveBeenCalledWith("post", "/course/c3/enroll"),
     );
   });
 

@@ -25,14 +25,15 @@ export async function proxy(request: NextRequest) {
   const recaptcha = recaptchaCspSources();
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://js.stripe.com${isDev ? " 'unsafe-eval'" : ""}`,
     // Radix and motion components use inline style attributes.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://img.freepik.com https://res.cloudinary.com https://api.dicebear.com${recaptcha.img ? ` ${recaptcha.img}` : ""}`,
-    // reCAPTCHA v3 renders in an iframe; only allowed when a site key is configured.
-    ...(recaptcha.frame ? [`frame-src ${recaptcha.frame}`] : []),
+    // One frame-src only (browsers ignore duplicates): lesson videos
+    // (YouTube/Vimeo), Stripe, and reCAPTCHA v3 when a site key is configured.
+    `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://js.stripe.com https://hooks.stripe.com${recaptcha.frame ? ` ${recaptcha.frame}` : ""}`,
     "font-src 'self'",
-    `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self' ${apiOrigin} https://api.stripe.com${isDev ? " ws: wss:" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
