@@ -27,6 +27,12 @@ export const dashboardNavItems: DashboardNavItem[] = [
   },
   { label: "Courses", href: "/dashboard/courses", icon: icon("courses") },
   {
+    label: "Specialization Tracks",
+    href: "/dashboard/training/tracks",
+    icon: icon("courses"),
+  },
+  { label: "Mentoring", href: "/dashboard/mentoring", icon: icon("messages") },
+  {
     label: "Certificates",
     href: "/dashboard/certificates",
     icon: icon("certificates"),

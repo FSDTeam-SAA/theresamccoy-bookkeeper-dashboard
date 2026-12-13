@@ -85,3 +85,18 @@ export function contractCode(id: Id) {
   const numeric = parseInt(id.slice(-6), 16) % 100000;
   return `CON-${String(numeric).padStart(5, "0")}`;
 }
+
+/** "Jan 5, 2027, 3:30 PM PST": the viewer's locale and timezone, with the zone shown. */
+export function formatDateTimeZone(value?: string | Date | null) {
+  const date = toDate(value);
+  return date
+    ? new Intl.DateTimeFormat(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+      }).format(date)
+    : "—";
+}
