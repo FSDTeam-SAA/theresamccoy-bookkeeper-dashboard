@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { qKey, sKey, staticCell, tKey } from "../answers";
+import { MAX_WRITTEN_ANSWER } from "../constants";
 import type {
   Draft,
   DraftValue,
@@ -179,6 +180,76 @@ function TableCellInput({
   );
 }
 
+/** Case-study / practical answer: rubric shown up front, long text with a counter. */
+function WrittenAnswer({
+  question,
+  value,
+  readOnly,
+  onChange,
+}: {
+  question: Question;
+  value: DraftValue | undefined;
+  readOnly: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = qKey(question._id);
+  const counterId = `${id}-count`;
+  const rubricId = `${id}-rubric`;
+  const text = typeof value === "string" ? value : "";
+  const rubric = question.rubric ?? [];
+  const total = rubric.reduce((sum, c) => sum + c.maxPoints, 0);
+  return (
+    <div className="flex flex-col gap-3">
+      {rubric.length > 0 && (
+        <div
+          id={rubricId}
+          className="rounded-[6px] border border-[#e6e7e6] bg-brand-50 p-3"
+        >
+          <p className="text-[14px] font-medium text-brand-800">
+            How this is marked ({total} {total === 1 ? "point" : "points"})
+          </p>
+          <ul className="mt-1 list-disc pl-5 text-[14px] text-ink">
+            {rubric.map((c) => (
+              <li key={c.criterion}>
+                {c.criterion} —{" "}
+                <span className="whitespace-nowrap">
+                  {c.maxPoints} {c.maxPoints === 1 ? "pt" : "pts"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <label htmlFor={id} className="sr-only">
+        {`Your answer: ${question.title}`}
+      </label>
+      <textarea
+        id={id}
+        rows={14}
+        maxLength={MAX_WRITTEN_ANSWER}
+        aria-describedby={
+          rubric.length ? `${rubricId} ${counterId}` : counterId
+        }
+        className={cn(field, "min-h-[280px] resize-y")}
+        placeholder={question.placeholder || "Write your answer here…"}
+        value={text}
+        disabled={readOnly}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p
+        id={counterId}
+        className={cn(
+          "self-end text-[13px]",
+          text.length >= MAX_WRITTEN_ANSWER ? "text-red-600" : "text-[#6a6a6a]",
+        )}
+      >
+        {text.length.toLocaleString("en-US")} /{" "}
+        {MAX_WRITTEN_ANSWER.toLocaleString("en-US")} characters
+      </p>
+    </div>
+  );
+}
+
 export function QuestionBlock({
   question,
   draft,
@@ -191,6 +262,8 @@ export function QuestionBlock({
   onChange: Change;
 }) {
   const titleId = `q-${question._id}`;
+  const written =
+    question.type === "case_study" || question.type === "practical";
   return (
     <fieldset
       aria-labelledby={titleId}
@@ -203,14 +276,31 @@ export function QuestionBlock({
           {question.title}
           {question.required && <span className="text-red-600"> *</span>}
         </p>
-        {question.description && (
-          <p className="text-[14px] font-light text-[#6a6a6a]">
-            {question.description}
-          </p>
-        )}
+        {question.description &&
+          (written ? (
+            <div className="mt-2 rounded-[6px] bg-mist p-3">
+              <p className="text-[13px] font-medium tracking-wide text-[#6a6a6a] uppercase">
+                {question.type === "practical" ? "Task" : "Scenario"}
+              </p>
+              <p className="mt-1 text-[15px] whitespace-pre-line text-ink">
+                {question.description}
+              </p>
+            </div>
+          ) : (
+            <p className="text-[14px] font-light text-[#6a6a6a]">
+              {question.description}
+            </p>
+          ))}
       </div>
 
-      {question.type === "sub_question" ? (
+      {written ? (
+        <WrittenAnswer
+          question={question}
+          value={draft[qKey(question._id)]}
+          readOnly={readOnly}
+          onChange={(v) => onChange(qKey(question._id), v)}
+        />
+      ) : question.type === "sub_question" ? (
         question.subQuestions.map((s) => (
           <div key={s._id} className="flex flex-col gap-2">
             <p className="text-[15px] text-ink">
@@ -268,7 +358,8 @@ export function QuestionBlock({
         <Field
           id={qKey(question._id)}
           label={question.title}
-          type={question.type}
+          // Written, sub-question and table types are handled above.
+          type={question.type as SubQuestion["type"]}
           options={question.options}
           placeholder={question.placeholder}
           value={draft[qKey(question._id)]}

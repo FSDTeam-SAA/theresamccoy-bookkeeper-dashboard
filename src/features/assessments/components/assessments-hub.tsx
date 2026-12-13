@@ -4,9 +4,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/http";
 import { cn } from "@/lib/utils";
-import { useAssessmentForms } from "../api";
+import { useAssessmentFormStats, useAssessmentForms } from "../api";
 import { assessmentHref } from "../constants";
-import type { FormSummary } from "../types";
+import type { FormStats, FormSummary } from "../types";
 
 const PILL: Record<string, { label: string; className: string }> = {
   available: { label: "Available", className: "bg-[#effff1] text-[#059669]" },
@@ -18,8 +18,20 @@ const PILL: Record<string, { label: string; className: string }> = {
   locked: { label: "Locked", className: "bg-[#f1f1f1] text-[#6a6a6a]" },
 };
 
-function Card({ form, all }: { form: FormSummary; all: FormSummary[] }) {
+function Card({
+  form,
+  all,
+  stats,
+}: {
+  form: FormSummary;
+  all: FormSummary[];
+  stats?: FormStats;
+}) {
   const pill = PILL[form.assessmentStatus];
+  const finished = !["available", "draft", "locked"].includes(
+    form.assessmentStatus,
+  );
+  const hasAttempts = typeof stats?.maxAttempts === "number";
   const prerequisite = all.find((f) => f._id === form.prerequisiteFormId);
   const action =
     form.assessmentStatus === "available"
@@ -49,6 +61,23 @@ function Card({ form, all }: { form: FormSummary; all: FormSummary[] }) {
           )}
         </div>
         <p className="text-[16px] text-[#6a6a6a]">{form.description}</p>
+        {(hasAttempts || (finished && form.score !== null)) && (
+          <p className="text-[14px] text-[#6a6a6a]">
+            {[
+              finished && form.score !== null
+                ? `Score: ${Math.round(form.score)} / 100`
+                : null,
+              finished && typeof stats?.benchmarkScore === "number"
+                ? `Industry standard: ${stats.benchmarkScore}%`
+                : null,
+              hasAttempts
+                ? `Attempts used: ${stats?.attemptsUsed ?? 0} of ${stats?.maxAttempts}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
         {form.locked && (
           <p className="text-[14px] text-[#6a6a6a]">
             Complete{" "}
@@ -61,7 +90,9 @@ function Card({ form, all }: { form: FormSummary; all: FormSummary[] }) {
       </div>
       <div className="flex shrink-0 flex-col gap-4 sm:w-[234px] sm:items-end">
         <p className="text-[16px] font-light text-[#6a6a6a]">
-          Duration: {form.durationMinutes} min
+          {stats?.timed
+            ? `Time limit: ${form.durationMinutes} min`
+            : `Suggested time: ${form.durationMinutes} min`}
         </p>
         {!form.locked && (
           <Button
@@ -84,6 +115,12 @@ function Card({ form, all }: { form: FormSummary; all: FormSummary[] }) {
 
 export function AssessmentsHub() {
   const forms = useAssessmentForms();
+  // Optional extras (timing, attempts, benchmark); the list works without them.
+  const stats = useAssessmentFormStats();
+  const statsFor = (id: string) =>
+    Array.isArray(stats.data)
+      ? stats.data.find((f) => f._id === id)
+      : undefined;
   return (
     <div className="px-4 py-5 sm:px-10">
       {forms.isLoading ? (
@@ -99,7 +136,12 @@ export function AssessmentsHub() {
       ) : (
         <ul className="flex flex-col gap-6" aria-label="Assessments">
           {forms.data.map((form) => (
-            <Card key={form._id} form={form} all={forms.data} />
+            <Card
+              key={form._id}
+              form={form}
+              all={forms.data}
+              stats={statsFor(form._id)}
+            />
           ))}
         </ul>
       )}
